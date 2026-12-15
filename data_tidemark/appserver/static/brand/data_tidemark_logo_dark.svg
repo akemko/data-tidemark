@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" width="320" height="80">
+  
+  <g transform="translate(8,8) scale(0.8889)">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15607F"/>
+      <stop offset="1" stop-color="#0B3954"/>
+    </linearGradient>
+    <clipPath id="clip"><rect x="0" y="0" width="72" height="72" rx="16"/></clipPath>
+  </defs>
+  <rect width="72" height="72" rx="16" fill="url(#bg)"/>
+  <g clip-path="url(#clip)">
+    <!-- echo wave: the duplicate -->
+    <path d="M0 41 C8 35 16 35 24 41 S40 47 48 41 S64 35 72 41 V72 H0 Z" fill="#7FD1CB" opacity="0.5"/>
+    <!-- water -->
+    <path d="M0 48 C8 42 16 42 24 48 S40 54 48 48 S64 42 72 48 V72 H0 Z" fill="#1FA3A3"/>
+    <path d="M0 58 C8 53 16 53 24 58 S40 63 48 58 S64 53 72 58 V72 H0 Z" fill="#168A8E"/>
+  </g>
+  <!-- tide gauge staff with ticks -->
+  <rect x="13" y="12" width="4" height="46" rx="2" fill="#FFFFFF"/>
+  <rect x="17" y="18" width="5" height="2.4" rx="1.2" fill="#FFFFFF"/>
+  <rect x="17" y="30" width="5" height="2.4" rx="1.2" fill="#FFFFFF"/>
+  <rect x="17" y="42" width="5" height="2.4" rx="1.2" fill="#FFFFFF"/>
+  <!-- the tidemark: high-water line with marker -->
+  <rect x="22" y="23" width="38" height="4.5" rx="2.25" fill="#F2A541"/>
+  <path d="M55 16 L63 16 L59 22 Z" fill="#F2A541"/>
+</g>
+  <text x="82" y="51" font-family="Fira Sans" font-size="31" letter-spacing="0.2">
+    <tspan font-weight="300" fill="#9FDDD8">Data</tspan><tspan dx="7" font-weight="600" fill="#FFFFFF">Tidemark</tspan>
+  </text>
+</svg>

@@ -1,0 +1,521 @@
+<dashboard version="2" theme="light">
+    <label>Duplicates - Deep Scan</label>
+    <description>On-demand proof: reads _raw for the chosen indexes and window and lists every duplicated event.</description>
+    <definition><![CDATA[
+{
+    "title": "Duplicates - Deep Scan",
+    "description": "On-demand proof: reads _raw for the indexes and window you choose and lists every duplicated event with its copies.",
+    "inputs": {
+        "input_02": {
+            "type": "input.multiselect",
+            "title": "Index(es)",
+            "options": {
+                "items": ">frame(label, value) | prepend(formattedStatics) | objects()",
+                "token": "ds_index"
+            },
+            "dataSources": {
+                "primary": "ds_01"
+            },
+            "context": {
+                "formattedConfig": {
+                    "number": {
+                        "prefix": ""
+                    }
+                },
+                "formattedStatics": ">statics | formatByType(formattedConfig)",
+                "statics": [],
+                "label": ">primary | seriesByName(\"index\") | renameSeries(\"label\") | formatByType(formattedConfig)",
+                "value": ">primary | seriesByName(\"index\") | renameSeries(\"value\") | formatByType(formattedConfig)"
+            }
+        },
+        "input_03": {
+            "type": "input.text",
+            "title": "Extra base-search terms",
+            "options": {
+                "token": "ds_filter",
+                "defaultValue": "*"
+            }
+        },
+        "input_04": {
+            "type": "input.timerange",
+            "title": "Scan window (keep it short)",
+            "options": {
+                "token": "ds_time",
+                "defaultValue": "-75m@m,-60m@m"
+            }
+        },
+        "input_05": {
+            "type": "input.dropdown",
+            "title": "Hash sampling",
+            "options": {
+                "items": [
+                    {
+                        "label": "None (every event)",
+                        "value": "*"
+                    },
+                    {
+                        "label": "1/16 of distinct events",
+                        "value": "0*"
+                    },
+                    {
+                        "label": "1/256 of distinct events",
+                        "value": "00*"
+                    },
+                    {
+                        "label": "1/4096 of distinct events",
+                        "value": "000*"
+                    }
+                ],
+                "token": "ds_sample",
+                "defaultValue": "0*"
+            }
+        },
+        "input_06": {
+            "type": "input.text",
+            "title": "Re-ingest gap (s)",
+            "options": {
+                "token": "ds_gap",
+                "defaultValue": "30"
+            }
+        },
+        "input_07": {
+            "type": "input.dropdown",
+            "title": "Mode",
+            "options": {
+                "items": [
+                    {
+                        "label": "Preflight only (scan paused)",
+                        "value": "index=__tidemark_scan_paused__"
+                    },
+                    {
+                        "label": "Run the scan",
+                        "value": "*"
+                    }
+                ],
+                "token": "ds_mode",
+                "defaultValue": "index=__tidemark_scan_paused__"
+            }
+        }
+    },
+    "defaults": {},
+    "visualizations": {
+        "viz_08": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "**What it is for.** Proof and detail. For the indexes and time window you choose, it lists every event whose _raw appears more than once: how many copies exist, which host, source and indexer they came from, and when each copy was indexed. Click a group to see the copies side by side.\n\n**How to use it.** Open it from an Overview offender row to get it pre-filled, or pick indexes, a short window and filters, and press **Submit**. Check the *Preflight* table (events to read), then set **Mode = Run the scan** and **Submit** again. This is the only dashboard that reads _raw: keep the window short (15-60 min) and use 1/16 or 1/256 sampling on busy indexes. Hash sampling keeps whole duplicate groups, so the ratios stay accurate."
+            }
+        },
+        "viz_10": {
+            "type": "splunk.table",
+            "title": "Preflight - what the scan will read (tsidx only; the extra filter is not applied here)",
+            "dataSources": {
+                "primary": "ds_09"
+            },
+            "options": {
+                "count": 8
+            }
+        },
+        "viz_18": {
+            "type": "splunk.singlevalue",
+            "title": "Events in scope (est.)",
+            "dataSources": {
+                "primary": "ds_12"
+            },
+            "options": {}
+        },
+        "viz_19": {
+            "type": "splunk.singlevalue",
+            "title": "Extra copies (est.)",
+            "dataSources": {
+                "primary": "ds_13"
+            },
+            "options": {}
+        },
+        "viz_20": {
+            "type": "splunk.singlevalue",
+            "title": "Duplicate % of events",
+            "dataSources": {
+                "primary": "ds_14"
+            },
+            "options": {
+                "unit": "%"
+            }
+        },
+        "viz_21": {
+            "type": "splunk.singlevalue",
+            "title": "Duplicate % of bytes",
+            "dataSources": {
+                "primary": "ds_15"
+            },
+            "options": {
+                "unit": "%"
+            }
+        },
+        "viz_22": {
+            "type": "splunk.singlevalue",
+            "title": "Max copies",
+            "dataSources": {
+                "primary": "ds_16"
+            },
+            "options": {}
+        },
+        "viz_23": {
+            "type": "splunk.singlevalue",
+            "title": "Groups with 3+ copies (est.)",
+            "dataSources": {
+                "primary": "ds_17"
+            },
+            "options": {}
+        },
+        "viz_26": {
+            "type": "splunk.column",
+            "title": "How many copies per duplicated event (est. groups)",
+            "dataSources": {
+                "primary": "ds_24"
+            },
+            "options": {
+                "legendDisplay": "off",
+                "xAxisTitleVisibility": "hide",
+                "dataValuesDisplay": "all"
+            }
+        },
+        "viz_27": {
+            "type": "splunk.bar",
+            "title": "Extra copies by class (est.)",
+            "dataSources": {
+                "primary": "ds_25"
+            },
+            "options": {
+                "legendDisplay": "off",
+                "xAxisTitleVisibility": "hide",
+                "dataValuesDisplay": "all"
+            }
+        },
+        "viz_29": {
+            "type": "splunk.table",
+            "title": "Breakdown by index / sourcetype / host / source / class",
+            "dataSources": {
+                "primary": "ds_28"
+            },
+            "options": {
+                "count": 12
+            }
+        },
+        "viz_31": {
+            "type": "splunk.table",
+            "title": "Top duplicate groups - click one to pull every copy",
+            "dataSources": {
+                "primary": "ds_30"
+            },
+            "options": {
+                "count": 10
+            },
+            "eventHandlers": [
+                {
+                    "type": "drilldown.setToken",
+                    "options": {
+                        "tokens": [
+                            {
+                                "token": "sel_h",
+                                "key": "row.MD5.value"
+                            },
+                            {
+                                "token": "sel_t0",
+                                "key": "row.From.value"
+                            },
+                            {
+                                "token": "sel_t1",
+                                "key": "row.To.value"
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        "viz_33": {
+            "type": "splunk.table",
+            "title": "Every copy of md5 $sel_h$",
+            "dataSources": {
+                "primary": "ds_32"
+            },
+            "options": {
+                "count": 10
+            },
+            "hideWhenNoData": true
+        }
+    },
+    "dataSources": {
+        "ds_01": {
+            "type": "ds.search",
+            "name": "Index list",
+            "options": {
+                "query": "| tstats count WHERE index=* BY index | sort 0 index",
+                "queryParameters": {
+                    "earliest": "-60m@m",
+                    "latest": "now"
+                }
+            }
+        },
+        "ds_09": {
+            "type": "ds.search",
+            "name": "Preflight",
+            "options": {
+                "query": "| tstats count WHERE index IN ($ds_index$) BY index\n| addinfo\n| eval window_min=round((info_max_time-info_min_time)/60, 1), f=pow(16, len(\"$ds_sample$\")-1), keys=round(count/f)\n| eval verdict=case(keys>1000000, \"Too many keys for stats - raise sampling or shorten window\", count>100000000, \"Heavy read - shorten the window\", count>20000000, \"Large read - run off-peak\", true(), \"OK\")\n| table index count window_min f keys verdict\n| addcoltotals labelfield=index label=\"TOTAL\" count keys\n| rename index AS Index, count AS \"Events to read\", window_min AS \"Window (min)\", f AS \"Sample 1/N\", keys AS \"Hash keys after sampling (max)\", verdict AS Verdict",
+                "queryParameters": {
+                    "earliest": "$ds_time.earliest$",
+                    "latest": "$ds_time.latest$"
+                }
+            }
+        },
+        "ds_11": {
+            "type": "ds.search",
+            "name": "Deep scan",
+            "options": {
+                "query": "index IN ($ds_index$) $ds_mode$ $ds_filter$\n| `dup_hash`\n| search dup_h=\"$ds_sample$\"\n| `dup_group`\n| `dup_classify($ds_gap$)`\n| appendpipe [ stats sum(copies) AS total_events sum(bytes) AS total_bytes count AS total_groups | eval dup_h=\"__TOTAL__\" ]\n| where copies>1 OR dup_h==\"__TOTAL__\"\n| eval sample_factor=pow(16, len(\"$ds_sample$\")-1)",
+                "queryParameters": {
+                    "earliest": "$ds_time.earliest$",
+                    "latest": "$ds_time.latest$"
+                }
+            }
+        },
+        "ds_12": {
+            "type": "ds.chain",
+            "name": "ds_12",
+            "options": {
+                "extend": "ds_11",
+                "query": "| stats max(total_events) AS te max(sample_factor) AS f | eval v=round(te*f) | fields v"
+            }
+        },
+        "ds_13": {
+            "type": "ds.chain",
+            "name": "ds_13",
+            "options": {
+                "extend": "ds_11",
+                "query": "| stats sum(extra) AS xe max(sample_factor) AS f | eval v=round(coalesce(xe,0)*f) | fields v"
+            }
+        },
+        "ds_14": {
+            "type": "ds.chain",
+            "name": "ds_14",
+            "options": {
+                "extend": "ds_11",
+                "query": "| stats sum(extra) AS xe max(total_events) AS te | eval v=round(100*coalesce(xe,0)/te, 3) | fields v"
+            }
+        },
+        "ds_15": {
+            "type": "ds.chain",
+            "name": "ds_15",
+            "options": {
+                "extend": "ds_11",
+                "query": "| stats sum(extra_bytes) AS xb max(total_bytes) AS tb | eval v=round(100*coalesce(xb,0)/tb, 3) | fields v"
+            }
+        },
+        "ds_16": {
+            "type": "ds.chain",
+            "name": "ds_16",
+            "options": {
+                "extend": "ds_11",
+                "query": "| stats max(copies) AS v | eval v=coalesce(v, 1)"
+            }
+        },
+        "ds_17": {
+            "type": "ds.chain",
+            "name": "ds_17",
+            "options": {
+                "extend": "ds_11",
+                "query": "| stats count(eval(copies>=3)) AS g max(sample_factor) AS f | eval v=round(g*f) | fields v"
+            }
+        },
+        "ds_24": {
+            "type": "ds.chain",
+            "name": "ds_24",
+            "options": {
+                "extend": "ds_11",
+                "query": "| where dup_h!=\"__TOTAL__\"\n| eval copies_bucket=case(copies==2, \"2\", copies==3, \"3\", copies<=5, \"4-5\", copies<=10, \"6-10\", true(), \"11+\")\n| stats count AS groups max(sample_factor) AS f BY copies_bucket\n| eval \"Groups (est.)\"=groups*f, o=case(copies_bucket==\"2\",1, copies_bucket==\"3\",2, copies_bucket==\"4-5\",3, copies_bucket==\"6-10\",4, true(),5)\n| sort 0 o\n| table copies_bucket \"Groups (est.)\""
+            }
+        },
+        "ds_25": {
+            "type": "ds.chain",
+            "name": "ds_25",
+            "options": {
+                "extend": "ds_11",
+                "query": "| where dup_h!=\"__TOTAL__\"\n| stats sum(extra) AS xe max(sample_factor) AS f BY dup_class\n| eval \"Extra copies (est.)\"=xe*f\n| sort 0 -xe\n| table dup_class \"Extra copies (est.)\""
+            }
+        },
+        "ds_28": {
+            "type": "ds.chain",
+            "name": "ds_28",
+            "options": {
+                "extend": "ds_11",
+                "query": "| where dup_h!=\"__TOTAL__\"\n| eval alt_index=if(index_b!=index, index_b, null()), alt_host=if(host_b!=host, host_b, null()), alt_source=if(source_b!=source, source_b, null()), multi_idx=if(srv_a!=srv_b, 1, 0), t_mismatch=if(t_spread>0, 1, 0)\n| stats count AS groups sum(extra) AS xe sum(extra_bytes) AS xb max(copies) AS mc median(it_spread) AS med_gap max(it_spread) AS max_gap sum(multi_idx) AS multi_idx sum(t_mismatch) AS t_mismatch\n        values(alt_index) AS alt_index values(alt_host) AS alt_host values(alt_source) AS alt_source max(sample_factor) AS f\n        BY index sourcetype host source dup_class\n| eval est_extra=round(xe*f), est_extra_mb=round(xb*f/1048576, 2), med_gap=tostring(round(med_gap), \"duration\"), max_gap=tostring(round(max_gap), \"duration\")\n| sort 0 -est_extra_mb\n| table index sourcetype host source dup_class est_extra est_extra_mb mc med_gap max_gap multi_idx t_mismatch alt_index alt_host alt_source\n| rename index AS Index, sourcetype AS Sourcetype, host AS Host, source AS Source, dup_class AS Class, est_extra AS \"Extra copies (est.)\", est_extra_mb AS \"Extra MB (est.)\", mc AS \"Max copies\", med_gap AS \"Median index-time gap\", max_gap AS \"Max index-time gap\", multi_idx AS \"Groups split across indexers\", t_mismatch AS \"Groups with different _time\", alt_index AS \"Other index\", alt_host AS \"Other host\", alt_source AS \"Other source\""
+            }
+        },
+        "ds_30": {
+            "type": "ds.chain",
+            "name": "ds_30",
+            "options": {
+                "extend": "ds_11",
+                "query": "| where dup_h!=\"__TOTAL__\"\n| sort 0 -copies -raw_len\n| head 200\n| eval first_indexed=strftime(it_first, \"%Y-%m-%d %H:%M:%S\"), last_indexed=strftime(it_last, \"%Y-%m-%d %H:%M:%S\"), gap=tostring(round(it_spread), \"duration\"), indexers=if(srv_a==srv_b, srv_a, srv_a . \" / \" . srv_b)\n| eval from=strftime(floor(_time), \"%m/%d/%Y:%H:%M:%S\"), to=strftime(floor(t_last)+1, \"%m/%d/%Y:%H:%M:%S\")\n| table dup_h copies raw_len dup_class index host source first_indexed last_indexed gap indexers from to\n| rename dup_h AS MD5, copies AS Copies, raw_len AS \"Bytes\", dup_class AS Class, index AS Index, host AS Host, source AS Source, first_indexed AS \"First indexed\", last_indexed AS \"Last indexed\", gap AS \"Index-time gap\", indexers AS Indexers, from AS From, to AS To"
+            }
+        },
+        "ds_32": {
+            "type": "ds.search",
+            "name": "Copies",
+            "options": {
+                "query": "index IN ($ds_index$) earliest=\"$sel_t0$\" latest=\"$sel_t1$\"\n| eval dup_h=md5(_raw)\n| where dup_h=\"$sel_h$\"\n| eval indexed=strftime(_indextime, \"%Y-%m-%d %H:%M:%S\"), index_lag_s=_indextime-_time, bucket_offset=_cd\n| sort 0 _indextime\n| table _time indexed index_lag_s index splunk_server host source sourcetype bucket_offset _raw"
+            }
+        }
+    },
+    "layout": {
+        "type": "grid",
+        "options": {
+            "submitButton": true,
+            "submitOnDashboardLoad": true
+        },
+        "structure": [
+            {
+                "item": "viz_08",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 1200,
+                    "h": 140
+                }
+            },
+            {
+                "item": "viz_10",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 140,
+                    "w": 1200,
+                    "h": 250
+                }
+            },
+            {
+                "item": "viz_18",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 390,
+                    "w": 200,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_19",
+                "type": "block",
+                "position": {
+                    "x": 200,
+                    "y": 390,
+                    "w": 200,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_20",
+                "type": "block",
+                "position": {
+                    "x": 400,
+                    "y": 390,
+                    "w": 200,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_21",
+                "type": "block",
+                "position": {
+                    "x": 600,
+                    "y": 390,
+                    "w": 200,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_22",
+                "type": "block",
+                "position": {
+                    "x": 800,
+                    "y": 390,
+                    "w": 200,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_23",
+                "type": "block",
+                "position": {
+                    "x": 1000,
+                    "y": 390,
+                    "w": 200,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_26",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 510,
+                    "w": 600,
+                    "h": 280
+                }
+            },
+            {
+                "item": "viz_27",
+                "type": "block",
+                "position": {
+                    "x": 600,
+                    "y": 510,
+                    "w": 600,
+                    "h": 280
+                }
+            },
+            {
+                "item": "viz_29",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 790,
+                    "w": 1200,
+                    "h": 400
+                }
+            },
+            {
+                "item": "viz_31",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1190,
+                    "w": 1200,
+                    "h": 400
+                }
+            },
+            {
+                "item": "viz_33",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1590,
+                    "w": 1200,
+                    "h": 330
+                }
+            }
+        ],
+        "globalInputs": [
+            "input_02",
+            "input_03",
+            "input_04",
+            "input_05",
+            "input_06",
+            "input_07"
+        ]
+    }
+}
+    ]]></definition>
+    <meta type="hiddenElements"><![CDATA[
+{"hideEdit": false, "hideOpenInSearch": false, "hideExport": false}
+    ]]></meta>
+</dashboard>

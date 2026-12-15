@@ -1,0 +1,29 @@
+<nav search_view="search" color="#0B3954">
+  <view name="tidemark_setup" default="true" />
+  <collection label="Duplicates">
+    <view name="dup_overview" />
+    <view name="dup_scouts" />
+    <view name="dup_deep_scan" />
+  </collection>
+  <view name="vol_trends" />
+  <collection label="Data quality">
+    <view name="data_quality" />
+    <view name="dq_knowledge_base" />
+  </collection>
+  <collection label="Daily alerts">
+    <saved name="Tidemark Alert - Data increase by index" />
+    <saved name="Tidemark Alert - Data increase by sourcetype" />
+    <saved name="Tidemark Alert - Data increase by host" />
+    <saved name="Tidemark Report - Data duplication" />
+    <saved name="Tidemark Report - Data quality" />
+  </collection>
+  <view name="search" />
+  <collection label="Admin">
+    <a href="/manager/data_tidemark/saved/searches?app=data_tidemark&amp;count=50&amp;offset=0&amp;itemType=&amp;owner=">Scheduled searches</a>
+    <a href="/manager/data_tidemark/data/macros?ns=data_tidemark&amp;pwnr=-&amp;search=&amp;count=100">Tuning macros</a>
+    <a href="/app/data_tidemark/search?q=%7C%20inputlookup%20dup_scan_targets.csv">Duplicate scan targets (lookup)</a>
+    <a href="/app/data_tidemark/search?q=%7C%20inputlookup%20dq_issue_kb.csv">Data quality knowledge base (lookup)</a>
+    <a href="/app/data_tidemark/search?q=%7C%20%60vol_collect_events%60&amp;earliest=-30d%40d&amp;latest=%40d">Backfill 30 days: event counts (run once)</a>
+    <a href="/app/data_tidemark/search?q=%60vol_collect_license%60&amp;earliest=-30d%40d&amp;latest=%40d">Backfill 30 days: license bytes (run once)</a>
+  </collection>
+</nav>

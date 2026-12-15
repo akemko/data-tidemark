@@ -1,0 +1,289 @@
+<dashboard version="2" theme="light">
+    <label>Duplicates - Scouts</label>
+    <description>Cheap pointers to likely duplicate sources from _internal and tsidx metadata.</description>
+    <definition><![CDATA[
+{
+    "title": "Duplicates - Scouts",
+    "description": "Cheap pointers to likely duplicate sources from _internal and tsidx metadata. Suspects only: confirm with Deep Scan.",
+    "inputs": {
+        "input_01": {
+            "type": "input.timerange",
+            "title": "_internal period",
+            "options": {
+                "token": "sc_time",
+                "defaultValue": "-24h@h,now"
+            }
+        },
+        "input_02": {
+            "type": "input.text",
+            "title": "Min re-reads per file",
+            "options": {
+                "token": "sc_reread",
+                "defaultValue": "3"
+            }
+        },
+        "input_04": {
+            "type": "input.dropdown",
+            "title": "Index for tstats scouts",
+            "options": {
+                "items": ">frame(label, value) | prepend(formattedStatics) | objects()",
+                "token": "sc_index",
+                "selectFirstSearchResult": true
+            },
+            "dataSources": {
+                "primary": "ds_03"
+            },
+            "context": {
+                "formattedConfig": {
+                    "number": {
+                        "prefix": ""
+                    }
+                },
+                "formattedStatics": ">statics | formatByType(formattedConfig)",
+                "statics": [],
+                "label": ">primary | seriesByName(\"index\") | renameSeries(\"label\") | formatByType(formattedConfig)",
+                "value": ">primary | seriesByName(\"index\") | renameSeries(\"value\") | formatByType(formattedConfig)"
+            }
+        },
+        "input_05": {
+            "type": "input.timerange",
+            "title": "tstats period",
+            "options": {
+                "token": "sc_ttime",
+                "defaultValue": "-4h@h,-5m@m"
+            }
+        },
+        "input_06": {
+            "type": "input.text",
+            "title": "Min index-time spread in one event-minute (s)",
+            "options": {
+                "token": "sc_spread",
+                "defaultValue": "300"
+            }
+        }
+    },
+    "defaults": {},
+    "visualizations": {
+        "viz_07": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "**What it is for.** Points at *likely* sources of duplicate events before you spend I/O reading _raw. Use it to decide which index, host or file to check in Deep Scan.\n\n**How it works.** The top panels read splunkd.log in _internal. They look for forwarders that resent data after an indexer acknowledgement timeout (useACK), and for files re-read from the start (seek-pointer checksum mismatch or truncation). The bottom panels use tstats on tsidx metadata only. They find event-minutes whose events were indexed far apart (the fingerprint of a resend or re-read), and file names collected under several paths on the same host.\n\n**How to use it.** Pick the periods and an index, then press **Submit**. Anything listed is a suspect, not proof. Cost: low, since no _raw is read from your data indexes."
+            }
+        },
+        "viz_10": {
+            "type": "splunk.table",
+            "title": "Forwarders resending data after ACK timeouts (useACK) - each warning is a block that may now exist twice",
+            "dataSources": {
+                "primary": "ds_08"
+            },
+            "options": {
+                "count": 10
+            }
+        },
+        "viz_11": {
+            "type": "splunk.table",
+            "title": "Channels flagged for possible duplication (host / source / sourcetype of the resent data)",
+            "dataSources": {
+                "primary": "ds_09"
+            },
+            "options": {
+                "count": 10
+            }
+        },
+        "viz_13": {
+            "type": "splunk.table",
+            "title": "Monitored files re-read from offset 0 (seekptr checksum mismatch / truncation) - normal once per rotation, suspicious when repeated",
+            "dataSources": {
+                "primary": "ds_12"
+            },
+            "options": {
+                "count": 10
+            }
+        },
+        "viz_15": {
+            "type": "splunk.table",
+            "title": "tstats scout: same event-minute indexed far apart ($sc_index$) - the fingerprint of resends and re-reads",
+            "dataSources": {
+                "primary": "ds_14"
+            },
+            "options": {
+                "count": 12
+            }
+        },
+        "viz_17": {
+            "type": "splunk.table",
+            "title": "tstats scout: one file name under several source paths on the same host ($sc_index$)",
+            "dataSources": {
+                "primary": "ds_16"
+            },
+            "options": {
+                "count": 10
+            }
+        },
+        "viz_18": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "**Reading the tstats scouts.** A minute of event time whose events were indexed minutes or hours apart usually means part of it was sent twice (ACK resend, re-read). False positives: a forwarder that went down mid-minute, late back-fill, store-and-forward relays.\n\nSeveral source paths for one file name mean duplicates only when crcSalt with SOURCE, a too-short initCrcLength, symlinks or two monitor stanzas defeat Splunk's CRC check. Check with *splunk btool inputs list --debug* on the forwarder, then Deep Scan."
+            }
+        }
+    },
+    "dataSources": {
+        "ds_03": {
+            "type": "ds.search",
+            "name": "Index list",
+            "options": {
+                "query": "| tstats count WHERE index=* BY index | sort 0 index",
+                "queryParameters": {
+                    "earliest": "-60m@m",
+                    "latest": "now"
+                }
+            }
+        },
+        "ds_08": {
+            "type": "ds.search",
+            "name": "ds_08",
+            "options": {
+                "query": "index=_internal sourcetype=splunkd (\"Possible duplication of events\" OR \"Read operation timed out expecting ACK\")\n| eval kind=if(like(_raw, \"%Possible duplication of events%\"), \"dup\", \"timeout\")\n| rex \"channel=source::(?<ch_source>[^|]+)\\|host::(?<ch_host>[^|]+)\\|(?<ch_sourcetype>[^|]*)\\|\"\n| rex \"on host=(?<tgt1>[^\\s,]+)\"\n| rex \"ACK from (?<tgt2>\\S+)\"\n| eval target=coalesce(tgt1, tgt2)\n| stats count(eval(kind==\"dup\")) AS possible_dup count(eval(kind==\"timeout\")) AS ack_timeouts dc(ch_source) AS channels values(target) AS indexers latest(_time) AS last_seen BY host\n| eval last_seen=strftime(last_seen, \"%Y-%m-%d %H:%M:%S\")\n| sort 0 -possible_dup -ack_timeouts\n| rename host AS Forwarder, possible_dup AS \"Possible-duplication warnings\", ack_timeouts AS \"ACK timeouts\", channels AS \"Channels affected\", indexers AS \"Indexers involved\", last_seen AS \"Last seen\"",
+                "queryParameters": {
+                    "earliest": "$sc_time.earliest$",
+                    "latest": "$sc_time.latest$"
+                }
+            }
+        },
+        "ds_09": {
+            "type": "ds.search",
+            "name": "ds_09",
+            "options": {
+                "query": "index=_internal sourcetype=splunkd \"Possible duplication of events\"\n| rex \"channel=source::(?<ch_source>[^|]+)\\|host::(?<ch_host>[^|]+)\\|(?<ch_sourcetype>[^|]*)\\|\"\n| stats count AS warnings latest(_time) AS last_seen BY host ch_host ch_source ch_sourcetype\n| eval last_seen=strftime(last_seen, \"%Y-%m-%d %H:%M:%S\")\n| sort 0 -warnings\n| head 200\n| rename host AS Forwarder, ch_host AS \"Data host\", ch_source AS Source, ch_sourcetype AS Sourcetype, warnings AS Warnings, last_seen AS \"Last seen\"",
+                "queryParameters": {
+                    "earliest": "$sc_time.earliest$",
+                    "latest": "$sc_time.latest$"
+                }
+            }
+        },
+        "ds_12": {
+            "type": "ds.search",
+            "name": "ds_12",
+            "options": {
+                "query": "index=_internal sourcetype=splunkd (\"Checksum for seekptr didn't match\" OR \"probably truncated\")\n| rex \"file='(?<file>[^']+)'\"\n| eval kind=if(like(_raw, \"%seekptr%\"), \"seekptr\", \"truncated\")\n| stats count AS rereads count(eval(kind==\"truncated\")) AS truncations min(_time) AS first max(_time) AS last BY host file\n| where rereads>=$sc_reread$\n| addinfo\n| eval days=max((info_max_time-info_min_time)/86400, 1/24), per_day=round(rereads/days, 1)\n| eval first=strftime(first, \"%Y-%m-%d %H:%M\"), last=strftime(last, \"%Y-%m-%d %H:%M\")\n| sort 0 -rereads\n| head 200\n| table host file rereads per_day truncations first last\n| rename host AS Forwarder, file AS File, rereads AS \"Re-reads\", per_day AS \"Per day\", truncations AS \"Truncation msgs\", first AS First, last AS Last",
+                "queryParameters": {
+                    "earliest": "$sc_time.earliest$",
+                    "latest": "$sc_time.latest$"
+                }
+            }
+        },
+        "ds_14": {
+            "type": "ds.search",
+            "name": "ds_14",
+            "options": {
+                "query": "| tstats count min(_indextime) AS it_min max(_indextime) AS it_max WHERE index=\"$sc_index$\" BY _time span=1m sourcetype host source\n| eval spread=it_max-it_min\n| stats count AS minutes count(eval(spread>=$sc_spread$)) AS suspect_minutes sum(count) AS events max(spread) AS max_spread BY sourcetype host source\n| where suspect_minutes>0\n| eval suspect_pct=round(100*suspect_minutes/minutes, 1), max_spread=tostring(round(max_spread), \"duration\")\n| sort 0 -suspect_minutes\n| head 500\n| table sourcetype host source suspect_minutes minutes suspect_pct events max_spread\n| rename sourcetype AS Sourcetype, host AS Host, source AS Source, suspect_minutes AS \"Suspect minutes\", minutes AS \"Minutes with data\", suspect_pct AS \"Suspect %\", events AS Events, max_spread AS \"Max spread\"",
+                "queryParameters": {
+                    "earliest": "$sc_ttime.earliest$",
+                    "latest": "$sc_ttime.latest$"
+                }
+            }
+        },
+        "ds_16": {
+            "type": "ds.search",
+            "name": "ds_16",
+            "options": {
+                "query": "| tstats count WHERE index=\"$sc_index$\" BY host sourcetype source\n| eval base=replace(source, \"(\\.\\d+|\\.gz|\\.bz2|\\.zip|\\.old|\\.bak|[-_.]\\d{8,14})+\\z\", \"\")\n| rex field=base \"(?<fname>[^/\\\\\\\\]+)\\z\"\n| stats dc(source) AS paths values(source) AS sources sum(count) AS events BY host sourcetype fname\n| where paths>1\n| sort 0 -paths -events\n| head 300\n| rename host AS Host, sourcetype AS Sourcetype, fname AS \"File name\", paths AS \"Distinct source paths\", sources AS Sources, events AS Events",
+                "queryParameters": {
+                    "earliest": "$sc_ttime.earliest$",
+                    "latest": "$sc_ttime.latest$"
+                }
+            }
+        }
+    },
+    "layout": {
+        "type": "grid",
+        "options": {
+            "submitButton": true,
+            "submitOnDashboardLoad": true
+        },
+        "structure": [
+            {
+                "item": "viz_07",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 1200,
+                    "h": 165
+                }
+            },
+            {
+                "item": "viz_10",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 165,
+                    "w": 600,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_11",
+                "type": "block",
+                "position": {
+                    "x": 600,
+                    "y": 165,
+                    "w": 600,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_13",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 495,
+                    "w": 1200,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_15",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 825,
+                    "w": 1200,
+                    "h": 380
+                }
+            },
+            {
+                "item": "viz_17",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1205,
+                    "w": 800,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_18",
+                "type": "block",
+                "position": {
+                    "x": 800,
+                    "y": 1205,
+                    "w": 400,
+                    "h": 330
+                }
+            }
+        ],
+        "globalInputs": [
+            "input_01",
+            "input_02",
+            "input_04",
+            "input_05",
+            "input_06"
+        ]
+    }
+}
+    ]]></definition>
+    <meta type="hiddenElements"><![CDATA[
+{"hideEdit": false, "hideOpenInSearch": false, "hideExport": false}
+    ]]></meta>
+</dashboard>

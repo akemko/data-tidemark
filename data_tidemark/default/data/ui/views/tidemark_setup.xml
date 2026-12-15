@@ -1,0 +1,227 @@
+<dashboard version="2" theme="light">
+    <label>Getting Started</label>
+    <description>Set up Data Tidemark step by step and confirm it with the live checklist.</description>
+    <definition><![CDATA[
+{
+    "title": "Getting Started",
+    "description": "Set up Data Tidemark step by step, then confirm it with the live checklist. Created by Akif Kocak.",
+    "inputs": {},
+    "defaults": {},
+    "visualizations": {
+        "viz_01": {
+            "type": "splunk.image",
+            "options": {
+                "src": "/static/app/data_tidemark/brand/data_tidemark_logo_light.png",
+                "preserveAspectRatio": true
+            }
+        },
+        "viz_02": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "### What Data Tidemark does\nA tidemark is the line water leaves behind, showing how high it rose. Data Tidemark shows the same for your data: what came in **twice** (Duplicates), what came in **far above or below normal** (Volume Trends) and what came in **broken** (Data Quality). Every scheduled search is bounded, and everything it stores uses the stash sourcetype, so it costs no license. Five optional **daily alerts** report increases, duplication and data quality each morning."
+            }
+        },
+        "viz_03": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "### Prerequisites\n- **Splunk**: Enterprise 9.0+ or Splunk Cloud Platform (written for 9.x/10.x). Uses only SPL and Dashboard Studio.\n- **Other apps**: **none**. No AI Toolkit/MLTK, no Python, no add-ons, no KV store. Outlier detection is plain SPL (median and inter-quartile range).\n- **Where to install**: on the search head only (search head cluster: from the deployer). Indexers only need the index below.\n- **Summary index**: an event index named **tidemark_summary** on the indexers. On an all-in-one instance, create it locally.\n- **Search head forwarding** (distributed only): the search head forwards its own data to the indexers, so summary events are stored there.\n- **_internal visibility**: the license manager's _internal (license_usage.log) must be searchable here. Indexers, heavy forwarders and forwarders must send _internal (needed for Data Quality and Scouts).\n- **Roles**: an admin runs the setup (creates the index, runs the backfills, which need *run_collect*, and enables the schedules). Users need read access to tidemark_summary, _internal and the indexes they analyse.\n- **Splunk Cloud**: create the index in Settings > Indexes or with ACS. The props-hygiene check may be restricted.\n- **Security**: keep *run_collect* limited to admins and stay patched (2026 collect-command advisories were fixed in 9.4.15, 10.0.10, 10.2.7 and 10.4.3)."
+            }
+        },
+        "viz_04": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "### Setup steps\n**1. Create the index** *tidemark_summary*. All-in-one: Settings > Indexes > New Index (defaults are fine). Indexer cluster: add a [tidemark_summary] stanza with the usual homePath, coldPath and thawedPath lines to an app on the cluster manager and apply the bundle. The README has the exact text.\n\n**2. Install the app** on the search head. If you can read this, it is installed.\n\n**3. Run these once by hand, in this order.** Wait for each one to finish before starting the next.\n1. [DupScan - Build scan targets](/app/data_tidemark/@go?s=DupScan%20-%20Build%20scan%20targets)\n2. [DupScan - License usage by index and sourcetype](/app/data_tidemark/@go?s=DupScan%20-%20License%20usage%20by%20index%20and%20sourcetype)\n3. [DupScan - Round robin index scan](/app/data_tidemark/@go?s=DupScan%20-%20Round%20robin%20index%20scan) (test run: check in the Job Inspector that it scanned an index)\n4. [Backfill 30 days: event counts](/app/data_tidemark/search?q=%7C%20%60vol_collect_events%60&earliest=-30d%40d&latest=%40d)\n5. [Backfill 30 days: license bytes](/app/data_tidemark/search?q=%60vol_collect_license%60&earliest=-30d%40d&latest=%40d)\n6. [VolTrend - Detect outliers](/app/data_tidemark/@go?s=VolTrend%20-%20Detect%20outliers) (first flags, for yesterday)\n\n**4. Enable the six schedules** in [Settings > Searches, reports, and alerts](/manager/data_tidemark/saved/searches?app=data_tidemark&count=50&offset=0&itemType=&owner=): Edit > Edit Schedule > Schedule Report, keeping the cron. The status table below lists them.\n\n**5. Check the live checklist** below. When every row shows OK, the setup is complete.\n\n**6. Optional: enable the daily alerts** (list at the bottom)."
+            }
+        },
+        "viz_06": {
+            "type": "splunk.table",
+            "title": "Live setup checklist",
+            "dataSources": {
+                "primary": "ds_05"
+            },
+            "options": {
+                "count": 12,
+                "columnFormat": {
+                    "Status": {
+                        "rowBackgroundColors": "> table | seriesByName(\"Status\") | matchValue(colorCfg0)"
+                    }
+                }
+            },
+            "context": {
+                "colorCfg0": [
+                    {
+                        "match": "OK",
+                        "value": "#2E9E6B"
+                    },
+                    {
+                        "match": "PARTIAL",
+                        "value": "#C9A227"
+                    },
+                    {
+                        "match": "WAITING",
+                        "value": "#C9A227"
+                    },
+                    {
+                        "match": "TO DO",
+                        "value": "#D9822B"
+                    },
+                    {
+                        "match": "MISSING",
+                        "value": "#B8312F"
+                    }
+                ]
+            }
+        },
+        "viz_08": {
+            "type": "splunk.table",
+            "title": "Scheduled searches and alerts - click a row to open it",
+            "dataSources": {
+                "primary": "ds_07"
+            },
+            "options": {
+                "count": 12,
+                "columnFormat": {
+                    "Enabled": {
+                        "rowBackgroundColors": "> table | seriesByName(\"Enabled\") | matchValue(colorCfg0)"
+                    }
+                }
+            },
+            "context": {
+                "colorCfg0": [
+                    {
+                        "match": "yes",
+                        "value": "#2E9E6B"
+                    },
+                    {
+                        "match": "no",
+                        "value": "#D9822B"
+                    }
+                ]
+            },
+            "eventHandlers": [
+                {
+                    "type": "drilldown.linkToUrl",
+                    "options": {
+                        "url": "/app/data_tidemark/@go?s=$row.Search.value|u$",
+                        "newTab": true
+                    }
+                }
+            ]
+        },
+        "viz_09": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "### Daily alerts (optional, Step 6)\nFive alerts ship disabled and ready to use. Each runs once a day and fires only when it has something to report. Results appear in *Activity > Triggered Alerts*, and the e-mail action is pre-filled: switch on *Send email* and add recipients in Edit > Edit Alert. The mail server is set in Settings > Server settings > Email settings.\n- **Tidemark Alert - Data increase by index** (06:50), **by sourcetype** (06:52), **by host** (06:54): spikes and new series from yesterday's outlier detection. A *CHECK* row appears if the detection did not run.\n- **Tidemark Report - Data duplication** (06:57): index + sourcetype pairs with at least 1% duplicate bytes or 1 GB/day of duplicate license in the last 24 h.\n- **Tidemark Report - Data quality** (07:02): Critical and High parsing or ingestion issues with at least 10 messages in the last 24 h.\n\nThresholds are the *tm_alert_* macros: [Tuning macros](/manager/data_tidemark/data/macros?ns=data_tidemark&pwnr=-&search=&count=100). To receive a report every day even when it is empty, change its trigger condition to *Always*."
+            }
+        }
+    },
+    "dataSources": {
+        "ds_05": {
+            "type": "ds.search",
+            "name": "Setup checklist",
+            "options": {
+                "query": "| rest splunk_server=* /services/data/indexes count=0 f=title f=disabled\n| search title=`dup_summary_name`\n| stats dc(splunk_server) AS n\n| eval order=1, area=\"Step 1\", check=\"Summary index exists (macro dup_summary_name)\", status=if(n>0, \"OK\", \"MISSING\"), detail=\"found on \" . n . \" Splunk instance(s)\", action=if(n>0, \"-\", \"Create the index (Step 1).\")\n| append [| tstats count WHERE `dup_summary_index` earliest=-7d\n    | eval order=2, area=\"Step 1\", check=\"Search head writes to the summary index\", status=if(count>0, \"OK\", \"WAITING\"), detail=count . \" summary events in 7 days\", action=if(count>0, \"-\", \"Run Step 3. If still empty in a distributed setup, check that the search head forwards its data to the indexers.\")]\n| append [| tstats count WHERE index=_internal source=*license_usage.log* earliest=-24h\n    | eval order=3, area=\"Prerequisite\", check=\"License usage log visible (license manager _internal)\", status=if(count>0, \"OK\", \"MISSING\"), detail=count . \" events in 24 h\", action=if(count>0, \"-\", \"Forward the license manager's _internal to the indexers.\")]\n| append [| tstats dc(host) AS n WHERE index=_internal sourcetype=splunkd earliest=-1h\n    | eval order=4, area=\"Prerequisite\", check=\"Splunk instances sending splunkd.log\", status=if(n>0, \"OK\", \"MISSING\"), detail=n . \" instances in the last hour\", action=if(n>0, \"Compare with your count of indexers, heavy forwarders and forwarders.\", \"Forward _internal from every Splunk instance.\")]\n| append [| inputlookup dup_scan_targets.csv | stats count AS n count(eval(enabled==1)) AS en\n    | eval order=5, area=\"Step 3\", check=\"Duplicate scan targets built\", status=if(n>0, \"OK\", \"TO DO\"), detail=n . \" indexes, \" . en . \" enabled\", action=if(n>0, \"-\", \"Run DupScan - Build scan targets.\")]\n| append [| inputlookup dup_license_daily.csv | stats count AS n\n    | eval order=6, area=\"Step 3\", check=\"License lookup filled\", status=if(n>0, \"OK\", \"TO DO\"), detail=n . \" index/sourcetype rows\", action=if(n>0, \"-\", \"Run DupScan - License usage by index and sourcetype.\")]\n| append [| tstats count WHERE `dup_summary_index` source=\"vol:daily\" earliest=-35d@d BY _time span=1d | stats count AS days max(_time) AS last\n    | eval order=7, area=\"Step 3\", check=\"Volume history (daily counts)\", status=case(days>=14 AND last>=relative_time(now(), \"-2d@d\"), \"OK\", days>0, \"PARTIAL\", true(), \"TO DO\"), detail=days . \" days\" . if(isnotnull(last), \", last \" . strftime(last, \"%Y-%m-%d\"), \"\"), action=if(days>=14, \"-\", \"Run both 30-day backfills, then enable the VolTrend schedules.\")]\n| append [| tstats count WHERE `dup_summary_index` source=\"vol:outliers\" earliest=-3d@d\n    | eval order=8, area=\"Step 3/4\", check=\"Outlier detection ran in the last 3 days\", status=if(count>0, \"OK\", \"TO DO\"), detail=count . \" rows\", action=if(count>0, \"-\", \"Run VolTrend - Detect outliers, then enable it.\")]\n| append [| tstats count WHERE `dup_summary_index` source=\"dup_scan:rr\" earliest=-24h\n    | eval order=9, area=\"Step 4\", check=\"Duplicate rotation wrote results in 24 h\", status=if(count>0, \"OK\", \"WAITING\"), detail=count . \" rollup rows\", action=if(count>0, \"-\", \"Enable DupScan - Round robin index scan.\")]\n| append [| rest splunk_server=local /servicesNS/-/data_tidemark/saved/searches count=0\n    | search eai:acl.app=\"data_tidemark\" (title=\"DupScan*\" OR title=\"VolTrend*\")\n    | stats count AS total count(eval(is_scheduled==\"1\" AND disabled==\"0\")) AS en\n    | eval order=10, area=\"Step 4\", check=\"Pipeline schedules enabled\", status=if(en>=6, \"OK\", \"TO DO\"), detail=en . \" of \" . total . \" enabled\", action=if(en>=6, \"-\", \"Enable the remaining searches (Step 4).\")]\n| sort 0 order\n| table area check status detail action\n| rename area AS Step, check AS Check, status AS Status, detail AS Detail, action AS \"What to do\"",
+                "queryParameters": {
+                    "earliest": "-7d",
+                    "latest": "now"
+                }
+            }
+        },
+        "ds_07": {
+            "type": "ds.search",
+            "name": "Schedule status",
+            "options": {
+                "query": "| rest splunk_server=local /servicesNS/-/data_tidemark/saved/searches count=0\n| search eai:acl.app=\"data_tidemark\" (title=\"DupScan*\" OR title=\"VolTrend*\" OR title=\"Tidemark*\")\n| eval kind=if(like(title, \"Tidemark%\"), \"Alert (optional)\", \"Pipeline\"), enabled=if(is_scheduled==\"1\" AND disabled==\"0\", \"yes\", \"no\")\n| fields title kind enabled cron_schedule next_scheduled_time\n| join type=left title\n    [ search index=_internal sourcetype=scheduler app=\"data_tidemark\" earliest=-7d\n      | stats latest(status) AS last_status latest(_time) AS last_run max(run_time) AS max_run_s count(eval(status==\"skipped\")) AS skipped BY savedsearch_name\n      | rename savedsearch_name AS title ]\n| eval last_run=if(isnotnull(last_run), strftime(last_run, \"%Y-%m-%d %H:%M\"), \"not in 7 days\"), max_run_s=round(max_run_s, 1), skipped=coalesce(skipped, 0)\n| eval order=case(title==\"DupScan - Round robin index scan\", 1, title==\"DupScan - License usage by index and sourcetype\", 2, title==\"VolTrend - Collect daily event counts\", 3, title==\"VolTrend - Collect daily license bytes\", 4, title==\"VolTrend - Detect outliers\", 5, title==\"DupScan - Build scan targets\", 6, title==\"Tidemark Alert - Data increase by index\", 7, title==\"Tidemark Alert - Data increase by sourcetype\", 8, title==\"Tidemark Alert - Data increase by host\", 9, title==\"Tidemark Report - Data duplication\", 10, title==\"Tidemark Report - Data quality\", 11, true(), 12)\n| sort 0 order\n| table title kind enabled cron_schedule next_scheduled_time last_run last_status max_run_s skipped\n| rename title AS Search, kind AS Type, enabled AS Enabled, cron_schedule AS Cron, next_scheduled_time AS \"Next run\", last_run AS \"Last scheduled run\", last_status AS \"Last status\", max_run_s AS \"Longest run (s, 7 d)\", skipped AS \"Skipped (7 d)\"",
+                "queryParameters": {
+                    "earliest": "-7d",
+                    "latest": "now"
+                }
+            }
+        }
+    },
+    "layout": {
+        "type": "grid",
+        "options": {
+            "submitButton": true,
+            "submitOnDashboardLoad": true
+        },
+        "structure": [
+            {
+                "item": "viz_01",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 380,
+                    "h": 150
+                }
+            },
+            {
+                "item": "viz_02",
+                "type": "block",
+                "position": {
+                    "x": 380,
+                    "y": 0,
+                    "w": 820,
+                    "h": 150
+                }
+            },
+            {
+                "item": "viz_03",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 150,
+                    "w": 560,
+                    "h": 640
+                }
+            },
+            {
+                "item": "viz_04",
+                "type": "block",
+                "position": {
+                    "x": 560,
+                    "y": 150,
+                    "w": 640,
+                    "h": 640
+                }
+            },
+            {
+                "item": "viz_06",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 790,
+                    "w": 1200,
+                    "h": 430
+                }
+            },
+            {
+                "item": "viz_08",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1220,
+                    "w": 1200,
+                    "h": 430
+                }
+            },
+            {
+                "item": "viz_09",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1650,
+                    "w": 1200,
+                    "h": 280
+                }
+            }
+        ],
+        "globalInputs": []
+    }
+}
+    ]]></definition>
+    <meta type="hiddenElements"><![CDATA[
+{"hideEdit": false, "hideOpenInSearch": false, "hideExport": false}
+    ]]></meta>
+</dashboard>

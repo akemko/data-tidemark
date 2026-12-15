@@ -1,0 +1,712 @@
+<dashboard version="2" theme="light">
+    <label>Data Quality - Parsing Issues and Fixes</label>
+    <description>Parsing and ingestion problems per sourcetype with what they mean and how to fix them.</description>
+    <definition><![CDATA[
+{
+    "title": "Data Quality - Parsing Issues and Fixes",
+    "description": "Parsing and ingestion problems per sourcetype, each with what it means, how to fix it and where.",
+    "inputs": {
+        "input_01": {
+            "type": "input.timerange",
+            "title": "Period",
+            "options": {
+                "token": "dq_time",
+                "defaultValue": "-24h@h,now"
+            }
+        },
+        "input_02": {
+            "type": "input.text",
+            "title": "Focus sourcetype (click a row; * = all)",
+            "options": {
+                "token": "dq_sel_st",
+                "defaultValue": "*"
+            }
+        },
+        "input_03": {
+            "type": "input.multiselect",
+            "title": "Category",
+            "options": {
+                "items": [
+                    {
+                        "label": "All",
+                        "value": "\"*\""
+                    },
+                    {
+                        "label": "Line breaking",
+                        "value": "\"Line breaking\""
+                    },
+                    {
+                        "label": "Event breaking",
+                        "value": "\"Event breaking\""
+                    },
+                    {
+                        "label": "Timestamp",
+                        "value": "\"Timestamp\""
+                    },
+                    {
+                        "label": "Structured data",
+                        "value": "\"Structured data\""
+                    },
+                    {
+                        "label": "HEC",
+                        "value": "\"HEC\""
+                    },
+                    {
+                        "label": "Routing",
+                        "value": "\"Routing\""
+                    },
+                    {
+                        "label": "Metrics",
+                        "value": "\"Metrics\""
+                    },
+                    {
+                        "label": "File input",
+                        "value": "\"File input\""
+                    },
+                    {
+                        "label": "Index-time regex",
+                        "value": "\"Index-time regex\""
+                    }
+                ],
+                "token": "dq_cat",
+                "defaultValue": [
+                    "\"*\""
+                ]
+            }
+        },
+        "input_04": {
+            "type": "input.multiselect",
+            "title": "Severity",
+            "options": {
+                "items": [
+                    {
+                        "label": "All",
+                        "value": "\"*\""
+                    },
+                    {
+                        "label": "Critical (data dropped)",
+                        "value": "\"Critical\""
+                    },
+                    {
+                        "label": "High",
+                        "value": "\"High\""
+                    },
+                    {
+                        "label": "Medium",
+                        "value": "\"Medium\""
+                    },
+                    {
+                        "label": "Low",
+                        "value": "\"Low\""
+                    }
+                ],
+                "token": "dq_sev",
+                "defaultValue": [
+                    "\"*\""
+                ]
+            }
+        },
+        "input_05": {
+            "type": "input.dropdown",
+            "title": "Splunk's own sourcetypes",
+            "options": {
+                "items": [
+                    {
+                        "label": "Exclude",
+                        "value": "NOT `dq_splunk_st(dq_st)`"
+                    },
+                    {
+                        "label": "Include",
+                        "value": "dq_st=*"
+                    }
+                ],
+                "token": "dq_noint",
+                "defaultValue": "NOT `dq_splunk_st(dq_st)`"
+            }
+        },
+        "input_07": {
+            "type": "input.dropdown",
+            "title": "Index for the timestamp check",
+            "options": {
+                "items": ">frame(label, value) | prepend(formattedStatics) | objects()",
+                "token": "dq_ts_index",
+                "selectFirstSearchResult": true
+            },
+            "dataSources": {
+                "primary": "ds_06"
+            },
+            "context": {
+                "formattedConfig": {
+                    "number": {
+                        "prefix": ""
+                    }
+                },
+                "formattedStatics": ">statics | formatByType(formattedConfig)",
+                "statics": [],
+                "label": ">primary | seriesByName(\"index\") | renameSeries(\"label\") | formatByType(formattedConfig)",
+                "value": ">primary | seriesByName(\"index\") | renameSeries(\"value\") | formatByType(formattedConfig)"
+            }
+        }
+    },
+    "defaults": {},
+    "visualizations": {
+        "viz_08": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "**What it is for.** Finds data Splunk had trouble turning into correct events: lines cut short (TRUNCATE), events glued together or split apart, timestamps that could not be parsed or were guessed, invalid JSON/CSV with indexed extractions, rejected HEC requests, events sent to an index that does not exist (dropped), malformed metrics and files that could not be read. Like the Monitoring Console's *Data Quality* view, it groups issues by sourcetype. It also says **what each message means, how to fix it and where the fix goes**.\n\n**How it works.** It reads WARN/ERROR messages in splunkd.log (_internal) from the components that parse and receive data. It works out the affected sourcetype, source and host, groups similar messages and matches each group to the knowledge base *dq_issue_kb.csv*. Browse or search the knowledge base on the [Data Quality - Knowledge Base](/app/data_tidemark/dq_knowledge_base) dashboard.\n\n**How to use it.** Click a sourcetype in *Issues by sourcetype* to focus. Click an issue to see its documentation link and the raw messages. Fix parsing settings where the data is first parsed: the heavy forwarder if there is one, otherwise the indexers. Indexers, heavy forwarders and forwarders must send _internal. **Filters.** *Period*, *Splunk's own sourcetypes*, *Category* and *Severity* apply to every panel; *Focus sourcetype* (typed, or set by a click) applies to every panel except *Issues by sourcetype*, so you can switch focus there. Change inputs and press **Submit**. Splunk throttles repeated warnings (\"N similar messages suppressed\"); those are added to the counts."
+            }
+        },
+        "viz_14": {
+            "type": "splunk.singlevalue",
+            "title": "Issue messages",
+            "dataSources": {
+                "primary": "ds_10"
+            },
+            "options": {
+                "underLabel": "known issues, selected filters"
+            }
+        },
+        "viz_15": {
+            "type": "splunk.singlevalue",
+            "title": "Sourcetypes affected",
+            "dataSources": {
+                "primary": "ds_11"
+            },
+            "options": {}
+        },
+        "viz_16": {
+            "type": "splunk.singlevalue",
+            "title": "Data dropped or rejected",
+            "dataSources": {
+                "primary": "ds_12"
+            },
+            "options": {
+                "underLabel": "Critical messages"
+            }
+        },
+        "viz_17": {
+            "type": "splunk.singlevalue",
+            "title": "Distinct issue types",
+            "dataSources": {
+                "primary": "ds_13"
+            },
+            "options": {}
+        },
+        "viz_19": {
+            "type": "splunk.table",
+            "title": "Issues by sourcetype - click a row to focus",
+            "dataSources": {
+                "primary": "ds_18"
+            },
+            "options": {
+                "count": 10,
+                "columnFormat": {
+                    "Total": {
+                        "rowBackgroundColors": "> table | seriesByName(\"Total\") | rangeValue(colorCfg0)"
+                    }
+                }
+            },
+            "context": {
+                "colorCfg0": [
+                    {
+                        "value": "#FFFFFF",
+                        "to": 1
+                    },
+                    {
+                        "value": "#F6D9A8",
+                        "from": 1,
+                        "to": 100
+                    },
+                    {
+                        "value": "#E8A33D",
+                        "from": 100
+                    }
+                ]
+            },
+            "eventHandlers": [
+                {
+                    "type": "drilldown.setToken",
+                    "options": {
+                        "tokens": [
+                            {
+                                "token": "dq_sel_st",
+                                "key": "row.Sourcetype.value"
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        "viz_21": {
+            "type": "splunk.table",
+            "title": "Issues and how to fix them (sourcetype: $dq_sel_st$) - click a row for docs and raw messages",
+            "dataSources": {
+                "primary": "ds_20"
+            },
+            "options": {
+                "count": 10,
+                "columnFormat": {
+                    "Severity": {
+                        "rowBackgroundColors": "> table | seriesByName(\"Severity\") | matchValue(colorCfg0)"
+                    }
+                }
+            },
+            "context": {
+                "colorCfg0": [
+                    {
+                        "match": "Critical",
+                        "value": "#B8312F"
+                    },
+                    {
+                        "match": "High",
+                        "value": "#D9822B"
+                    },
+                    {
+                        "match": "Medium",
+                        "value": "#C9A227"
+                    },
+                    {
+                        "match": "Low",
+                        "value": "#8A8A8A"
+                    }
+                ]
+            },
+            "eventHandlers": [
+                {
+                    "type": "drilldown.setToken",
+                    "options": {
+                        "tokens": [
+                            {
+                                "token": "dq_sel_kb",
+                                "key": "row.KB.value"
+                            },
+                            {
+                                "token": "dq_sel_issue_st",
+                                "key": "row.Sourcetype.value"
+                            },
+                            {
+                                "token": "dq_sel_comp",
+                                "key": "row.Component.value"
+                            },
+                            {
+                                "token": "dq_sel_doc",
+                                "key": "row.Docs.value"
+                            },
+                            {
+                                "token": "dq_sel_title",
+                                "key": "row.Issue.value"
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        "viz_23": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "### $dq_sel_title$\n**Sourcetype:** $dq_sel_issue_st$\n**Knowledge-base entry:** $dq_sel_kb$ (component $dq_sel_comp$)\n\n[Open the documentation]($dq_sel_doc$)\n\nThe fix is in the *How to fix* and *Where to fix* columns above. The raw messages on the right show the exact text Splunk logged."
+            }
+        },
+        "viz_24": {
+            "type": "splunk.table",
+            "title": "Latest raw messages for the selected issue (max 50)",
+            "dataSources": {
+                "primary": "ds_22"
+            },
+            "options": {
+                "count": 8
+            },
+            "hideWhenNoData": true
+        },
+        "viz_27": {
+            "type": "splunk.column",
+            "title": "Issue messages over time, by category (same filters as above)",
+            "dataSources": {
+                "primary": "ds_25"
+            },
+            "options": {
+                "legendDisplay": "bottom",
+                "xAxisTitleVisibility": "hide",
+                "yAxisTitleText": "WARN/ERROR messages",
+                "stackMode": "stacked"
+            }
+        },
+        "viz_28": {
+            "type": "splunk.table",
+            "title": "Sourcetypes that look auto-learned (no sourcetype set at the input)",
+            "dataSources": {
+                "primary": "ds_26"
+            },
+            "options": {
+                "count": 6
+            },
+            "description": "Fix: set sourcetype = explicitly in the monitor stanza. [too_small] PREFIX_SOURCETYPE = false stops per-file names."
+        },
+        "viz_30": {
+            "type": "splunk.table",
+            "title": "Messages not in the knowledge base (candidates for new dq_issue_kb.csv rows)",
+            "dataSources": {
+                "primary": "ds_29"
+            },
+            "options": {
+                "count": 5
+            }
+        },
+        "viz_32": {
+            "type": "splunk.table",
+            "title": "Timestamp sanity ($dq_ts_index$): when were the events indexed in the last hour stamped?",
+            "dataSources": {
+                "primary": "ds_31"
+            },
+            "options": {
+                "count": 8,
+                "columnFormat": {
+                    "Suspect %": {
+                        "rowBackgroundColors": "> table | seriesByName(\"Suspect %\") | rangeValue(colorCfg0)"
+                    }
+                }
+            },
+            "description": "Data arriving now should mostly be stamped within 24 h. Large older or future shares point to the wrong timestamp field, a wrong TZ, a sender clock that is off, or a backlog being caught up.",
+            "context": {
+                "colorCfg0": [
+                    {
+                        "value": "#FFFFFF",
+                        "to": 1
+                    },
+                    {
+                        "value": "#E8A33D",
+                        "from": 1,
+                        "to": 10
+                    },
+                    {
+                        "value": "#D94E3A",
+                        "from": 10
+                    }
+                ]
+            }
+        },
+        "viz_34": {
+            "type": "splunk.table",
+            "title": "props.conf hygiene - parsing settings for sourcetypes that have data in the period",
+            "dataSources": {
+                "primary": "ds_33"
+            },
+            "options": {
+                "count": 10
+            }
+        },
+        "viz_35": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "**Where this check looks.** It reads the effective props.conf (inherited defaults included) through REST:\n- **All-in-one / standalone:** this instance's own settings.\n- **Distributed:** every **search peer**, i.e. your indexers (clustered or not). The search head is left out, because it does not parse data.\n- **Heavy forwarders** are not search peers, so their props are not visible here. Check them on the HF with *splunk btool props list SOURCETYPE --debug*.\n- **Splunk Cloud:** REST to the indexers may be blocked, so this panel can stay empty.\n\nIt covers part of the \"Great Eight\": SHOULD_LINEMERGE, LINE_BREAKER, TRUNCATE, TIME_PREFIX, TIME_FORMAT, MAX_TIMESTAMP_LOOKAHEAD. EVENT_BREAKER settings live on forwarders."
+            }
+        }
+    },
+    "dataSources": {
+        "ds_06": {
+            "type": "ds.search",
+            "name": "Index list",
+            "options": {
+                "query": "| tstats count WHERE index=* BY index | sort 0 index",
+                "queryParameters": {
+                    "earliest": "-60m@m",
+                    "latest": "now"
+                }
+            }
+        },
+        "ds_09": {
+            "type": "ds.search",
+            "name": "Issues base (period, Splunk's own, category, severity)",
+            "options": {
+                "query": "`dq_base`\n| search $dq_noint$\n| search (NOT dq_id=*) OR (dq_category IN ($dq_cat$) dq_severity IN ($dq_sev$))",
+                "queryParameters": {
+                    "earliest": "$dq_time.earliest$",
+                    "latest": "$dq_time.latest$"
+                }
+            }
+        },
+        "ds_10": {
+            "type": "ds.chain",
+            "name": "ds_10",
+            "options": {
+                "extend": "ds_09",
+                "query": "| where isnotnull(dq_id) | search dq_st=\"$dq_sel_st$\" | stats sum(occurrences) AS v | eval v=coalesce(v, 0)"
+            }
+        },
+        "ds_11": {
+            "type": "ds.chain",
+            "name": "ds_11",
+            "options": {
+                "extend": "ds_09",
+                "query": "| where isnotnull(dq_id) | search dq_st=\"$dq_sel_st$\" | stats dc(dq_st) AS v"
+            }
+        },
+        "ds_12": {
+            "type": "ds.chain",
+            "name": "ds_12",
+            "options": {
+                "extend": "ds_09",
+                "query": "| where dq_severity==\"Critical\" | search dq_st=\"$dq_sel_st$\" | stats sum(occurrences) AS v | eval v=coalesce(v, 0)"
+            }
+        },
+        "ds_13": {
+            "type": "ds.chain",
+            "name": "ds_13",
+            "options": {
+                "extend": "ds_09",
+                "query": "| where isnotnull(dq_id) | search dq_st=\"$dq_sel_st$\" | stats dc(dq_id) AS v"
+            }
+        },
+        "ds_18": {
+            "type": "ds.chain",
+            "name": "ds_18",
+            "options": {
+                "extend": "ds_09",
+                "query": "| where isnotnull(dq_id)\n| chart sum(occurrences) OVER dq_st BY dq_category limit=0\n| addtotals fieldname=Total\n| sort 0 - Total\n| rename dq_st AS Sourcetype"
+            }
+        },
+        "ds_20": {
+            "type": "ds.chain",
+            "name": "ds_20",
+            "options": {
+                "extend": "ds_09",
+                "query": "| where isnotnull(dq_id)\n| search dq_st=\"$dq_sel_st$\"\n| stats sum(occurrences) AS occurrences max(hosts) AS hosts max(sources) AS sources first(sample) AS sample first(sample_host) AS sample_host first(sample_source) AS sample_source min(first_seen) AS first_seen max(last_seen) AS last_seen min(sev_rank) AS sev_rank first(dq_category) AS dq_category first(dq_severity) AS dq_severity first(dq_title) AS dq_title first(dq_meaning) AS dq_meaning first(dq_fix) AS dq_fix first(dq_where) AS dq_where first(dq_doc) AS dq_doc first(component) AS component BY dq_st dq_id\n| eval last_seen=strftime(last_seen, \"%Y-%m-%d %H:%M\"), first_seen=strftime(first_seen, \"%Y-%m-%d %H:%M\")\n| sort 0 sev_rank - occurrences\n| eval sample=if(len(sample) > 160, substr(sample, 1, 157) . \"...\", sample)\n| table dq_severity dq_category dq_title dq_st occurrences hosts sources sample_host sample_source dq_meaning dq_fix dq_where dq_doc first_seen last_seen dq_id component sample\n| rename dq_severity AS Severity, dq_category AS Category, dq_title AS Issue, dq_st AS Sourcetype, occurrences AS Messages, hosts AS \"Hosts (min)\", sources AS \"Sources (min)\", sample_host AS \"Example host\", sample_source AS \"Example source\", dq_meaning AS \"What it means\", dq_fix AS \"How to fix\", dq_where AS \"Where to fix\", dq_doc AS Docs, sample AS \"Example message\", first_seen AS \"First seen\", last_seen AS \"Last seen\", dq_id AS KB, component AS Component"
+            }
+        },
+        "ds_22": {
+            "type": "ds.search",
+            "name": "Raw messages of the selected issue",
+            "options": {
+                "query": "index=_internal source=*splunkd.log* (log_level=WARN OR log_level=ERROR) component=\"$dq_sel_comp$\"\n| `dq_extract`\n| where dq_st==\"$dq_sel_issue_st$\"\n| eval dq_key=component . \" | \" . dq_core\n| lookup dq_issue_kb dq_pattern AS dq_key OUTPUT dq_id\n| where dq_id==\"$dq_sel_kb$\"\n| head 50\n| table _time host dq_host dq_source log_level dq_msg\n| rename host AS \"Reported by\", dq_host AS \"Data host\", dq_source AS Source, log_level AS Level, dq_msg AS Message",
+                "queryParameters": {
+                    "earliest": "$dq_time.earliest$",
+                    "latest": "$dq_time.latest$"
+                }
+            }
+        },
+        "ds_25": {
+            "type": "ds.search",
+            "name": "Messages over time (same filters)",
+            "options": {
+                "query": "index=_internal source=*splunkd.log* (log_level=WARN OR log_level=ERROR) `dq_components`\n| `dq_extract`\n| search $dq_noint$ dq_st=\"$dq_sel_st$\"\n| eval dq_key=component . \" | \" . dq_core\n| lookup dq_issue_kb dq_pattern AS dq_key OUTPUT dq_category dq_severity\n| eval dq_category=coalesce(dq_category, \"Not in knowledge base\"), dq_severity=coalesce(dq_severity, \"-\")\n| search dq_category IN ($dq_cat$) dq_severity IN ($dq_sev$)\n| timechart sum(dq_weight) AS messages BY dq_category",
+                "queryParameters": {
+                    "earliest": "$dq_time.earliest$",
+                    "latest": "$dq_time.latest$"
+                }
+            }
+        },
+        "ds_26": {
+            "type": "ds.search",
+            "name": "ds_26",
+            "options": {
+                "query": "| tstats count WHERE index=* BY index sourcetype\n| where sourcetype==\"too_small\" OR like(sourcetype, \"%-too_small\") OR match(sourcetype, \"-\\d+\\z\")\n| sort 0 - count\n| rename index AS Index, sourcetype AS Sourcetype, count AS Events",
+                "queryParameters": {
+                    "earliest": "$dq_time.earliest$",
+                    "latest": "$dq_time.latest$"
+                }
+            }
+        },
+        "ds_29": {
+            "type": "ds.chain",
+            "name": "ds_29",
+            "options": {
+                "extend": "ds_09",
+                "query": "| where isnull(dq_id)\n| search dq_st=\"$dq_sel_st$\"\n| stats sum(occurrences) AS occurrences dc(dq_st) AS sourcetypes max(reporters) AS reporters first(sample) AS sample BY component log_level dq_norm\n| sort 0 - occurrences\n| head 100\n| table component log_level occurrences sourcetypes reporters sample\n| rename component AS Component, log_level AS Level, occurrences AS Messages, sourcetypes AS Sourcetypes, reporters AS \"Reporting instances\", sample AS \"Example message\""
+            }
+        },
+        "ds_31": {
+            "type": "ds.search",
+            "name": "Timestamp sanity",
+            "options": {
+                "query": "| tstats count WHERE index=\"$dq_ts_index$\" _index_earliest=-60m@m _index_latest=now BY sourcetype _time span=1h\n| eval age_h=(now() - _time) / 3600\n| eval bucket=case(_time > now() + 300, \"Future (> 5 min ahead)\", age_h > 168, \"Older than 7 days\", age_h > 24, \"1-7 days old\", true(), \"Within 24 h\")\n| chart sum(count) OVER sourcetype BY bucket\n| fillnull value=0 \"Within 24 h\" \"1-7 days old\" \"Older than 7 days\" \"Future (> 5 min ahead)\"\n| eval Total='Within 24 h' + '1-7 days old' + 'Older than 7 days' + 'Future (> 5 min ahead)'\n| eval \"Suspect %\"=round(100 * ('1-7 days old' + 'Older than 7 days' + 'Future (> 5 min ahead)') / Total, 2)\n| sort 0 - \"Suspect %\"\n| table sourcetype Total \"Within 24 h\" \"1-7 days old\" \"Older than 7 days\" \"Future (> 5 min ahead)\" \"Suspect %\"\n| rename sourcetype AS Sourcetype",
+                "queryParameters": {
+                    "earliest": "-30d@d",
+                    "latest": "+7d"
+                }
+            }
+        },
+        "ds_33": {
+            "type": "ds.search",
+            "name": "props hygiene",
+            "options": {
+                "query": "| rest splunk_server=* /services/configs/conf-props count=0 f=title f=SHOULD_LINEMERGE f=LINE_BREAKER f=TIME_PREFIX f=TIME_FORMAT f=MAX_TIMESTAMP_LOOKAHEAD f=TRUNCATE f=DATETIME_CONFIG f=INDEXED_EXTRACTIONS\n| eventstats dc(splunk_server) AS n_srv\n| join type=left splunk_server [| rest splunk_server=local /services/server/info | fields serverName | rename serverName AS splunk_server | eval is_local=1]\n| where n_srv==1 OR isnull(is_local)\n| search NOT title IN (\"source::*\", \"host::*\", \"default\", \"rule::*\", \"delayedrule::*\") NOT `dq_splunk_st(title)`\n| search [| tstats count WHERE index=* BY sourcetype | rename sourcetype AS title | fields title]\n| eval SHOULD_LINEMERGE=lower(SHOULD_LINEMERGE)\n| eventstats dc(splunk_server) AS total_servers\n| stats dc(splunk_server) AS servers max(total_servers) AS total_servers values(SHOULD_LINEMERGE) AS slm values(LINE_BREAKER) AS lb values(TIME_PREFIX) AS tp values(TIME_FORMAT) AS tf values(MAX_TIMESTAMP_LOOKAHEAD) AS mtl values(TRUNCATE) AS tr values(DATETIME_CONFIG) AS dcfg values(INDEXED_EXTRACTIONS) AS ie BY title\n| eval issues=mvappend(\n    if(servers < total_servers, \"defined on \" . servers . \" of \" . total_servers . \" instances\", null()),\n    if(mvcount(slm) > 1 OR mvcount(lb) > 1 OR mvcount(tp) > 1 OR mvcount(tf) > 1 OR mvcount(mtl) > 1 OR mvcount(tr) > 1, \"settings differ between instances\", null()),\n    if(isnotnull(mvfind(slm, \"^(true|1)\\z\")), \"SHOULD_LINEMERGE=true (slow line merging; prefer false + LINE_BREAKER)\", null()),\n    if(isnull(tf) OR tf==\"\", \"no TIME_FORMAT (timestamp auto-detection)\", null()),\n    if(isnull(tp) OR tp==\"\", \"no TIME_PREFIX\", null()),\n    if(isnotnull(mvfind(tr, \"^0\\z\")), \"TRUNCATE=0 (unlimited event size)\", null()),\n    if(isnotnull(mvfind(dcfg, \"(?i)^(CURRENT|NONE)\\z\")), \"DATETIME_CONFIG=\" . mvindex(dcfg, 0) . \" (_time not taken from the event)\", null()))\n| eval findings=mvcount(issues)\n| where findings > 0\n| sort 0 - findings\n| table title findings issues servers slm lb tp tf mtl tr dcfg ie\n| rename title AS Sourcetype, findings AS Findings, issues AS \"What to review\", servers AS Instances, slm AS SHOULD_LINEMERGE, lb AS LINE_BREAKER, tp AS TIME_PREFIX, tf AS TIME_FORMAT, mtl AS MAX_TIMESTAMP_LOOKAHEAD, tr AS TRUNCATE, dcfg AS DATETIME_CONFIG, ie AS INDEXED_EXTRACTIONS",
+                "queryParameters": {
+                    "earliest": "$dq_time.earliest$",
+                    "latest": "$dq_time.latest$"
+                }
+            }
+        }
+    },
+    "layout": {
+        "type": "grid",
+        "options": {
+            "submitButton": true,
+            "submitOnDashboardLoad": true
+        },
+        "structure": [
+            {
+                "item": "viz_08",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 1200,
+                    "h": 225
+                }
+            },
+            {
+                "item": "viz_14",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 225,
+                    "w": 300,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_15",
+                "type": "block",
+                "position": {
+                    "x": 300,
+                    "y": 225,
+                    "w": 300,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_16",
+                "type": "block",
+                "position": {
+                    "x": 600,
+                    "y": 225,
+                    "w": 300,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_17",
+                "type": "block",
+                "position": {
+                    "x": 900,
+                    "y": 225,
+                    "w": 300,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_19",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 345,
+                    "w": 1200,
+                    "h": 340
+                }
+            },
+            {
+                "item": "viz_21",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 685,
+                    "w": 1200,
+                    "h": 470
+                }
+            },
+            {
+                "item": "viz_23",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1155,
+                    "w": 400,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_24",
+                "type": "block",
+                "position": {
+                    "x": 400,
+                    "y": 1155,
+                    "w": 800,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_27",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1485,
+                    "w": 600,
+                    "h": 320
+                }
+            },
+            {
+                "item": "viz_28",
+                "type": "block",
+                "position": {
+                    "x": 600,
+                    "y": 1485,
+                    "w": 600,
+                    "h": 320
+                }
+            },
+            {
+                "item": "viz_30",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1805,
+                    "w": 1200,
+                    "h": 260
+                }
+            },
+            {
+                "item": "viz_32",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 2065,
+                    "w": 1200,
+                    "h": 320
+                }
+            },
+            {
+                "item": "viz_34",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 2385,
+                    "w": 820,
+                    "h": 360
+                }
+            },
+            {
+                "item": "viz_35",
+                "type": "block",
+                "position": {
+                    "x": 820,
+                    "y": 2385,
+                    "w": 380,
+                    "h": 360
+                }
+            }
+        ],
+        "globalInputs": [
+            "input_01",
+            "input_02",
+            "input_03",
+            "input_04",
+            "input_05",
+            "input_07"
+        ]
+    }
+}
+    ]]></definition>
+    <meta type="hiddenElements"><![CDATA[
+{"hideEdit": false, "hideOpenInSearch": false, "hideExport": false}
+    ]]></meta>
+</dashboard>

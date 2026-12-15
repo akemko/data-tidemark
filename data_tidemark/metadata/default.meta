@@ -1,0 +1,9 @@
+# App-local objects; admins can edit, everyone with app access can read.
+[]
+access = read : [ * ], write : [ admin, sc_admin ]
+export = none
+
+# Scheduled searches run as nobody (splunk-system-user) so they can see every index.
+[savedsearches]
+owner = nobody
+access = read : [ * ], write : [ admin, sc_admin ]

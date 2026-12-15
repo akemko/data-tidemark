@@ -1,0 +1,502 @@
+<dashboard version="2" theme="light">
+    <label>Duplicates - Overview</label>
+    <description>Where duplicate events come from and what they cost; reads only the summary index.</description>
+    <definition><![CDATA[
+{
+    "title": "Duplicates - Overview",
+    "description": "Which indexes, sourcetypes, hosts and sources send identical events 2+ times, and what it costs. Reads only the summary index.",
+    "inputs": {
+        "input_01": {
+            "type": "input.timerange",
+            "title": "Summary period",
+            "options": {
+                "token": "t",
+                "defaultValue": "-7d@d,now"
+            }
+        },
+        "input_03": {
+            "type": "input.multiselect",
+            "title": "Indexes",
+            "options": {
+                "items": ">frame(label, value) | prepend(formattedStatics) | objects()",
+                "token": "f_index",
+                "defaultValue": [
+                    "*"
+                ]
+            },
+            "dataSources": {
+                "primary": "ds_02"
+            },
+            "context": {
+                "formattedConfig": {
+                    "number": {
+                        "prefix": ""
+                    }
+                },
+                "formattedStatics": ">statics | formatByType(formattedConfig)",
+                "statics": [
+                    [
+                        "All"
+                    ],
+                    [
+                        "*"
+                    ]
+                ],
+                "label": ">primary | seriesByName(\"dup_index\") | renameSeries(\"label\") | formatByType(formattedConfig)",
+                "value": ">primary | seriesByName(\"dup_index\") | renameSeries(\"value\") | formatByType(formattedConfig)"
+            }
+        },
+        "input_04": {
+            "type": "input.text",
+            "title": "Focus index (click a row; * = all)",
+            "options": {
+                "token": "sel_index",
+                "defaultValue": "*"
+            }
+        }
+    },
+    "defaults": {},
+    "visualizations": {
+        "viz_05": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "**What it is for.** Shows which indexes, sourcetypes, hosts and sources send the *same event (identical _raw) two or more times*, and roughly how much license that wastes per day. Fix the input; Splunk cannot refund license for duplicates that are already indexed.\n\n**How it works.** Every 10 minutes, *DupScan - Round robin index scan* reads one index over a short, settled window (ending 60 min before the run). It fingerprints each event with md5(_raw) and samples by hash prefix, so all copies of an event are kept or dropped together and the ratios stay accurate. The small results go to the summary index as stash (no license). This dashboard reads only that summary and two lookups.\n\n**How to use it.** Start with *By index* and click a row to focus. In *Top offenders*, the *Class* column points at the cause (legend at the bottom). Click an offender to open a pre-filled Deep Scan. Volumes are estimates scaled from sampled windows, so read them over several days. Change the inputs and press **Submit** to re-run."
+            }
+        },
+        "viz_12": {
+            "type": "splunk.singlevalue",
+            "title": "Est. duplicate license",
+            "dataSources": {
+                "primary": "ds_07"
+            },
+            "options": {
+                "underLabel": "GB/day (ratio x yesterday's license)"
+            }
+        },
+        "viz_13": {
+            "type": "splunk.singlevalue",
+            "title": "Duplicate share of licensed volume",
+            "dataSources": {
+                "primary": "ds_08"
+            },
+            "options": {
+                "underLabel": "% of scanned index+sourcetypes"
+            }
+        },
+        "viz_14": {
+            "type": "splunk.singlevalue",
+            "title": "Indexes with duplicates",
+            "dataSources": {
+                "primary": "ds_09"
+            },
+            "options": {
+                "underLabel": "scanned in period"
+            }
+        },
+        "viz_15": {
+            "type": "splunk.singlevalue",
+            "title": "Max copies of one event",
+            "dataSources": {
+                "primary": "ds_10"
+            },
+            "options": {
+                "underLabel": "identical _raw"
+            }
+        },
+        "viz_16": {
+            "type": "splunk.singlevalue",
+            "title": "Groups with 3+ copies",
+            "dataSources": {
+                "primary": "ds_11"
+            },
+            "options": {
+                "underLabel": "estimated, scanned windows"
+            }
+        },
+        "viz_18": {
+            "type": "splunk.table",
+            "title": "By index - click a row to focus the panels below",
+            "dataSources": {
+                "primary": "ds_17"
+            },
+            "options": {
+                "count": 12,
+                "columnFormat": {
+                    "Dup % bytes": {
+                        "rowBackgroundColors": "> table | seriesByName(\"Dup % bytes\") | rangeValue(colorCfg0)"
+                    }
+                }
+            },
+            "context": {
+                "colorCfg0": [
+                    {
+                        "value": "#FFFFFF",
+                        "to": 0.1
+                    },
+                    {
+                        "value": "#F6D9A8",
+                        "from": 0.1,
+                        "to": 1
+                    },
+                    {
+                        "value": "#E8A33D",
+                        "from": 1
+                    }
+                ]
+            },
+            "eventHandlers": [
+                {
+                    "type": "drilldown.setToken",
+                    "options": {
+                        "tokens": [
+                            {
+                                "token": "sel_index",
+                                "key": "row.Index.value"
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        "viz_21": {
+            "type": "splunk.line",
+            "title": "Duplicate % of bytes per day (indexes with duplicates) - focus: $sel_index$",
+            "dataSources": {
+                "primary": "ds_19"
+            },
+            "options": {
+                "legendDisplay": "bottom",
+                "xAxisTitleVisibility": "hide",
+                "yAxisTitleText": "Dup % of bytes",
+                "nullValueDisplay": "connect"
+            }
+        },
+        "viz_22": {
+            "type": "splunk.bar",
+            "title": "Where the duplicate bytes come from, by class - focus: $sel_index$",
+            "dataSources": {
+                "primary": "ds_20"
+            },
+            "options": {
+                "legendDisplay": "off",
+                "xAxisTitleVisibility": "hide",
+                "dataValuesDisplay": "all"
+            }
+        },
+        "viz_24": {
+            "type": "splunk.table",
+            "title": "By sourcetype - focus: $sel_index$",
+            "dataSources": {
+                "primary": "ds_23"
+            },
+            "options": {
+                "count": 10
+            }
+        },
+        "viz_26": {
+            "type": "splunk.table",
+            "title": "Top offenders (host / source) - focus: $sel_index$ - click a row for a pre-filled Deep Scan of the latest window (Scan* columns)",
+            "dataSources": {
+                "primary": "ds_25"
+            },
+            "options": {
+                "count": 15
+            },
+            "eventHandlers": [
+                {
+                    "type": "drilldown.linkToUrl",
+                    "options": {
+                        "url": "/app/data_tidemark/dup_deep_scan?form.ds_index=$row.ScanIndexes.value|u$&form.ds_filter=$row.ScanFilter.value|u$&form.ds_time.earliest=$row.ScanFrom.value|u$&form.ds_time.latest=$row.ScanTo.value|u$&form.ds_sample=$row.ScanSampling.value|u$",
+                        "newTab": true
+                    }
+                }
+            ]
+        },
+        "viz_28": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "### Duplicate classes - what they usually mean\n- **re-ingested**: same host and source, copies indexed at least 30 s apart. Usual causes: useACK resend after an ACK timeout (see Scouts), a seek-pointer checksum re-read, a fishbucket reset, a DB Connect rising column using >=, a modular-input checkpoint replay.\n- **same-batch**: same host and source, copies indexed together. The source writes identical lines (low-resolution timestamps), an app logs twice, or a HEC client retries. Can be legitimate data.\n- **cross-source**: same host, different source or sourcetype. Overlapping monitor stanzas, symlinks, a rotated file re-read under a new name (crcSalt with SOURCE, short initCrcLength), two inputs on one file.\n- **cross-host**: the same content from 2+ hosts. Two collectors reading one share, syslog sent to two relays, HA pairs both collecting.\n- **cross-index**: the same content in 2+ indexes. Routing clones, duplicate tcpout groups, summary copies without stash."
+            }
+        },
+        "viz_29": {
+            "type": "splunk.table",
+            "title": "Scan coverage (targets vs. what the rotation has scanned)",
+            "dataSources": {
+                "primary": "ds_27"
+            },
+            "options": {
+                "count": 10
+            }
+        }
+    },
+    "dataSources": {
+        "ds_02": {
+            "type": "ds.search",
+            "name": "Index list",
+            "options": {
+                "query": "`dup_summary_index` source=\"dup_scan:rr\" | stats count BY dup_index | sort 0 dup_index",
+                "queryParameters": {
+                    "earliest": "$t.earliest$",
+                    "latest": "$t.latest$"
+                }
+            }
+        },
+        "ds_06": {
+            "type": "ds.search",
+            "name": "Summary base",
+            "options": {
+                "query": "`dup_summary_index` source=\"dup_scan:rr\" dup_index IN ($f_index$)\n| eval f=sample_factor, est_events=events*f, est_bytes=bytes*f, est_extra_events=extra_events*f, est_extra_bytes=extra_bytes*f, est_g2=g2*f, est_g3p=(g3+g4p)*f\n| stats sum(est_events) AS est_events sum(est_bytes) AS est_bytes sum(est_extra_events) AS est_extra_events sum(est_extra_bytes) AS est_extra_bytes\n        sum(est_g2) AS est_g2 sum(est_g3p) AS est_g3p max(max_copies) AS max_copies max(max_it_spread) AS max_it_spread\n        dc(scan_sid) AS scans max(scan_latest) AS last_scan\n        BY dup_index dup_sourcetype dup_class\n| lookup dup_license_daily.csv dup_index dup_sourcetype OUTPUT lic_bytes_day",
+                "queryParameters": {
+                    "earliest": "$t.earliest$",
+                    "latest": "$t.latest$"
+                }
+            }
+        },
+        "ds_07": {
+            "type": "ds.chain",
+            "name": "ds_07",
+            "options": {
+                "extend": "ds_06",
+                "query": "| stats sum(est_bytes) AS b sum(est_extra_bytes) AS x max(lic_bytes_day) AS lic BY dup_index dup_sourcetype\n| eval waste=if(b>0 AND isnotnull(lic), x/b*lic, null())\n| stats sum(waste) AS waste\n| eval v=round(coalesce(waste, 0)/1073741824, 2)\n| fields v"
+            }
+        },
+        "ds_08": {
+            "type": "ds.chain",
+            "name": "ds_08",
+            "options": {
+                "extend": "ds_06",
+                "query": "| stats sum(est_bytes) AS b sum(est_extra_bytes) AS x max(lic_bytes_day) AS lic BY dup_index dup_sourcetype\n| eval waste=if(b>0 AND isnotnull(lic), x/b*lic, null())\n| stats sum(waste) AS w sum(lic) AS l sum(x) AS xs sum(b) AS bs\n| eval v=if(l>0, round(100*w/l, 3), round(100*xs/bs, 3))\n| fields v"
+            }
+        },
+        "ds_09": {
+            "type": "ds.chain",
+            "name": "ds_09",
+            "options": {
+                "extend": "ds_06",
+                "query": "| stats dc(eval(if(dup_class!=\"unique\", dup_index, null()))) AS with_dups dc(dup_index) AS scanned\n| eval v=with_dups . \" of \" . scanned\n| fields v"
+            }
+        },
+        "ds_10": {
+            "type": "ds.chain",
+            "name": "ds_10",
+            "options": {
+                "extend": "ds_06",
+                "query": "| stats max(max_copies) AS v"
+            }
+        },
+        "ds_11": {
+            "type": "ds.chain",
+            "name": "ds_11",
+            "options": {
+                "extend": "ds_06",
+                "query": "| stats sum(est_g3p) AS v | eval v=round(v)"
+            }
+        },
+        "ds_17": {
+            "type": "ds.chain",
+            "name": "ds_17",
+            "options": {
+                "extend": "ds_06",
+                "query": "| eval cls=if(dup_class==\"unique\", null(), dup_class)\n| stats sum(est_events) AS ev sum(est_bytes) AS b sum(est_extra_events) AS xe sum(est_extra_bytes) AS xb max(lic_bytes_day) AS lic\n        max(max_copies) AS mc sum(est_g3p) AS g3p values(cls) AS classes max(last_scan) AS last_scan max(scans) AS scans\n        BY dup_index dup_sourcetype\n| eval waste=if(b>0 AND isnotnull(lic), xb/b*lic, null())\n| stats dc(dup_sourcetype) AS sts sum(ev) AS ev sum(b) AS b sum(xe) AS xe sum(xb) AS xb sum(lic) AS lic sum(waste) AS waste\n        max(mc) AS mc sum(g3p) AS g3p values(classes) AS classes max(last_scan) AS last_scan max(scans) AS scans\n        BY dup_index\n| eval dup_byte_pct=round(100*xb/b, 3), dup_evt_pct=round(100*xe/ev, 3), lic_gb=round(lic/1073741824, 2), waste_gb=round(waste/1073741824, 3), g3p=round(g3p), last_scan=strftime(last_scan, \"%Y-%m-%d %H:%M\")\n| sort 0 -waste -dup_byte_pct\n| table dup_index waste_gb dup_byte_pct dup_evt_pct lic_gb mc g3p classes sts scans last_scan\n| rename dup_index AS Index, waste_gb AS \"Est. dup GB/day\", dup_byte_pct AS \"Dup % bytes\", dup_evt_pct AS \"Dup % events\", lic_gb AS \"Licensed GB/day\", mc AS \"Max copies\", g3p AS \"Groups 3+ copies (est.)\", classes AS \"Dup classes\", sts AS Sourcetypes, scans AS Scans, last_scan AS \"Last scan\""
+            }
+        },
+        "ds_19": {
+            "type": "ds.search",
+            "name": "ds_19",
+            "options": {
+                "query": "`dup_summary_index` source=\"dup_scan:rr\" dup_index IN ($f_index$) dup_index=\"$sel_index$\"\n| eval est_bytes=bytes*sample_factor, est_extra_bytes=extra_bytes*sample_factor\n| bin _time span=1d\n| stats sum(est_bytes) AS b sum(est_extra_bytes) AS x BY _time dup_index\n| eventstats sum(x) AS tx BY dup_index\n| where tx>0\n| eval dup_pct=round(100*x/b, 3)\n| xyseries _time dup_index dup_pct",
+                "queryParameters": {
+                    "earliest": "$t.earliest$",
+                    "latest": "$t.latest$"
+                }
+            }
+        },
+        "ds_20": {
+            "type": "ds.chain",
+            "name": "ds_20",
+            "options": {
+                "extend": "ds_06",
+                "query": "| search dup_index=\"$sel_index$\" dup_class!=\"unique\"\n| stats sum(est_extra_bytes) AS xb BY dup_class\n| eventstats sum(xb) AS t\n| eval \"Share of duplicate bytes (%)\"=round(100*xb/t, 1)\n| sort 0 -xb\n| table dup_class \"Share of duplicate bytes (%)\""
+            }
+        },
+        "ds_23": {
+            "type": "ds.chain",
+            "name": "ds_23",
+            "options": {
+                "extend": "ds_06",
+                "query": "| search dup_index=\"$sel_index$\"\n| eval cls=if(dup_class==\"unique\", null(), dup_class)\n| stats sum(est_bytes) AS b sum(est_extra_bytes) AS xb sum(est_events) AS ev sum(est_extra_events) AS xe max(lic_bytes_day) AS lic max(max_copies) AS mc sum(est_g3p) AS g3p values(cls) AS classes BY dup_index dup_sourcetype\n| where xb>0\n| eval waste_gb=round(if(b>0 AND isnotnull(lic), xb/b*lic, null())/1073741824, 3), dup_byte_pct=round(100*xb/b, 3), dup_evt_pct=round(100*xe/ev, 3), lic_gb=round(lic/1073741824, 2), g3p=round(g3p)\n| sort 0 -waste_gb -dup_byte_pct\n| table dup_index dup_sourcetype waste_gb dup_byte_pct dup_evt_pct lic_gb mc g3p classes\n| rename dup_index AS Index, dup_sourcetype AS Sourcetype, waste_gb AS \"Est. dup GB/day\", dup_byte_pct AS \"Dup % bytes\", dup_evt_pct AS \"Dup % events\", lic_gb AS \"Licensed GB/day\", mc AS \"Max copies\", g3p AS \"Groups 3+ copies (est.)\", classes AS \"Dup classes\""
+            }
+        },
+        "ds_25": {
+            "type": "ds.search",
+            "name": "Top offenders",
+            "options": {
+                "query": "`dup_summary_index` source=\"dup_scan:rr\" dup_index IN ($f_index$) dup_index=\"$sel_index$\"\n| eval f=sample_factor, est_bytes=bytes*f, est_extra_bytes=extra_bytes*f, est_extra_events=extra_events*f\n| stats sum(est_bytes) AS b sum(est_extra_bytes) AS xb sum(est_extra_events) AS xe max(max_copies) AS mc\n        max(max_it_spread) AS max_gap median(med_it_spread) AS med_gap sum(multi_idx_groups) AS multi_idx\n        values(alt_index) AS alt_index values(alt_host) AS alt_host values(alt_source) AS alt_source\n        max(scan_earliest) AS t0 max(scan_latest) AS t1 max(f) AS f\n        BY dup_index dup_sourcetype dup_host dup_source dup_class\n| eventstats sum(b) AS st_b BY dup_index dup_sourcetype\n| where dup_class!=\"unique\"\n| lookup dup_license_daily.csv dup_index dup_sourcetype OUTPUT lic_bytes_day\n| eval waste_mb=round(if(st_b>0 AND isnotnull(lic_bytes_day), xb/st_b*lic_bytes_day, null())/1048576, 1), xe=round(xe), extra_mb_scanned=round(xb/1048576, 2)\n| eval med_gap=tostring(round(med_gap), \"duration\"), max_gap=tostring(round(max_gap), \"duration\")\n| eval ah=mvindex(alt_host, 0), alt_s=mvindex(alt_source, 0), alt_idx=mvindex(alt_index, 0)\n| eval q_host=replace(dup_host, \"\\\\\\\\\", \"\\\\\\\\\\\\\\\\\"), q_src=replace(dup_source, \"\\\\\\\\\", \"\\\\\\\\\\\\\\\\\"), q_ah=replace(ah, \"\\\\\\\\\", \"\\\\\\\\\\\\\\\\\"), q_as=replace(alt_s, \"\\\\\\\\\", \"\\\\\\\\\\\\\\\\\")\n| eval filter=case(\n    dup_class==\"cross-host\",   \"sourcetype=\\\"\" . dup_sourcetype . \"\\\" (host=\\\"\" . q_host . \"\\\" OR host=\\\"\" . q_ah . \"\\\")\",\n    dup_class==\"cross-source\", \"host=\\\"\" . q_host . \"\\\" (source=\\\"\" . q_src . \"\\\" OR source=\\\"\" . q_as . \"\\\")\",\n    dup_class==\"cross-index\",  \"sourcetype=\\\"\" . dup_sourcetype . \"\\\"\",\n    true(),                    \"host=\\\"\" . q_host . \"\\\" source=\\\"\" . q_src . \"\\\"\")\n| eval indexes=if(isnotnull(alt_idx) AND alt_idx!=dup_index, dup_index . \",\" . alt_idx, dup_index)\n| eval sampling=case(f<=1, \"*\", f<=16, \"0*\", f<=256, \"00*\", true(), \"000*\"), from=strftime(floor(t0), \"%m/%d/%Y:%H:%M:%S\"), to=strftime(floor(t1), \"%m/%d/%Y:%H:%M:%S\")\n| sort 0 -xb\n| head 200\n| table dup_index dup_sourcetype dup_host dup_source dup_class waste_mb xe extra_mb_scanned mc med_gap max_gap multi_idx alt_index alt_host alt_source indexes filter from to sampling\n| rename dup_index AS Index, dup_sourcetype AS Sourcetype, dup_host AS Host, dup_source AS Source, dup_class AS Class, waste_mb AS \"Est. dup MB/day\", xe AS \"Extra events (scanned, est.)\", extra_mb_scanned AS \"Extra MB (scanned, est.)\", mc AS \"Max copies\", med_gap AS \"Median index-time gap\", max_gap AS \"Max index-time gap\", multi_idx AS \"Groups split across indexers\", alt_index AS \"Other index\", alt_host AS \"Other host\", alt_source AS \"Other source\", indexes AS ScanIndexes, filter AS ScanFilter, from AS ScanFrom, to AS ScanTo, sampling AS ScanSampling",
+                "queryParameters": {
+                    "earliest": "$t.earliest$",
+                    "latest": "$t.latest$"
+                }
+            }
+        },
+        "ds_27": {
+            "type": "ds.search",
+            "name": "Coverage",
+            "options": {
+                "query": "| inputlookup dup_scan_targets.csv\n| rename index AS dup_index\n| join type=left dup_index\n    [ search `dup_summary_index` source=\"dup_scan:rr\"\n      | stats dc(scan_sid) AS scans max(scan_latest) AS last_scan BY dup_index ]\n| eventstats count(eval(enabled==1)) AS n_enabled\n| eval rotation_h=round(n_enabled*`dup_rr_period`/3600, 1)\n| eval status=case(enabled!=1, \"disabled\", isnull(last_scan), \"not scanned yet\", true(), \"ok\"), last_scan=strftime(last_scan, \"%Y-%m-%d %H:%M\"), scans=coalesce(scans, 0)\n| sort 0 status -events_24h\n| table dup_index status enabled events_24h scan_minutes sample_factor est_keys scans last_scan rotation_h\n| rename dup_index AS Index, status AS Status, enabled AS Enabled, events_24h AS \"Events 24h\", scan_minutes AS \"Window (min)\", sample_factor AS \"Sample 1/N\", est_keys AS \"Keys per scan\", scans AS Scans, last_scan AS \"Last scan\", rotation_h AS \"Full rotation (h)\"",
+                "queryParameters": {
+                    "earliest": "$t.earliest$",
+                    "latest": "$t.latest$"
+                }
+            }
+        }
+    },
+    "layout": {
+        "type": "grid",
+        "options": {
+            "submitButton": true,
+            "submitOnDashboardLoad": true
+        },
+        "structure": [
+            {
+                "item": "viz_05",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 1200,
+                    "h": 180
+                }
+            },
+            {
+                "item": "viz_12",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 180,
+                    "w": 240,
+                    "h": 130
+                }
+            },
+            {
+                "item": "viz_13",
+                "type": "block",
+                "position": {
+                    "x": 240,
+                    "y": 180,
+                    "w": 240,
+                    "h": 130
+                }
+            },
+            {
+                "item": "viz_14",
+                "type": "block",
+                "position": {
+                    "x": 480,
+                    "y": 180,
+                    "w": 240,
+                    "h": 130
+                }
+            },
+            {
+                "item": "viz_15",
+                "type": "block",
+                "position": {
+                    "x": 720,
+                    "y": 180,
+                    "w": 240,
+                    "h": 130
+                }
+            },
+            {
+                "item": "viz_16",
+                "type": "block",
+                "position": {
+                    "x": 960,
+                    "y": 180,
+                    "w": 240,
+                    "h": 130
+                }
+            },
+            {
+                "item": "viz_18",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 310,
+                    "w": 1200,
+                    "h": 400
+                }
+            },
+            {
+                "item": "viz_21",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 710,
+                    "w": 600,
+                    "h": 320
+                }
+            },
+            {
+                "item": "viz_22",
+                "type": "block",
+                "position": {
+                    "x": 600,
+                    "y": 710,
+                    "w": 600,
+                    "h": 320
+                }
+            },
+            {
+                "item": "viz_24",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1030,
+                    "w": 1200,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_26",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1360,
+                    "w": 1200,
+                    "h": 470
+                }
+            },
+            {
+                "item": "viz_29",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1830,
+                    "w": 700,
+                    "h": 380
+                }
+            },
+            {
+                "item": "viz_28",
+                "type": "block",
+                "position": {
+                    "x": 700,
+                    "y": 1830,
+                    "w": 500,
+                    "h": 380
+                }
+            }
+        ],
+        "globalInputs": [
+            "input_01",
+            "input_03",
+            "input_04"
+        ]
+    }
+}
+    ]]></definition>
+    <meta type="hiddenElements"><![CDATA[
+{"hideEdit": false, "hideOpenInSearch": false, "hideExport": false}
+    ]]></meta>
+</dashboard>

@@ -1,0 +1,642 @@
+<dashboard version="2" theme="light">
+    <label>Volume Trends - Outliers</label>
+    <description>Daily volume per index, sourcetype and host with spike, drop, stopped and new flags.</description>
+    <definition><![CDATA[
+{
+    "title": "Volume Trends - Outliers",
+    "description": "Daily event and license volume per index, sourcetype and host, with flags for spikes, drops, stopped and new sources. Reads only the summary index.",
+    "inputs": {
+        "input_02": {
+            "type": "input.dropdown",
+            "title": "Evaluated day",
+            "options": {
+                "items": ">frame(label, value) | prepend(formattedStatics) | objects()",
+                "token": "vt_day",
+                "selectFirstSearchResult": true
+            },
+            "dataSources": {
+                "primary": "ds_01"
+            },
+            "context": {
+                "formattedConfig": {
+                    "number": {
+                        "prefix": ""
+                    }
+                },
+                "formattedStatics": ">statics | formatByType(formattedConfig)",
+                "statics": [],
+                "label": ">primary | seriesByName(\"label\") | renameSeries(\"label\") | formatByType(formattedConfig)",
+                "value": ">primary | seriesByName(\"dayval\") | renameSeries(\"value\") | formatByType(formattedConfig)"
+            }
+        },
+        "input_03": {
+            "type": "input.dropdown",
+            "title": "Level",
+            "options": {
+                "items": [
+                    {
+                        "label": "Index (events)",
+                        "value": "index"
+                    },
+                    {
+                        "label": "Index + sourcetype (events)",
+                        "value": "sourcetype"
+                    },
+                    {
+                        "label": "Index + sourcetype + host (events)",
+                        "value": "host"
+                    },
+                    {
+                        "label": "Index (licensed bytes)",
+                        "value": "lic_index"
+                    },
+                    {
+                        "label": "Index + sourcetype (licensed bytes)",
+                        "value": "lic_sourcetype"
+                    }
+                ],
+                "token": "vt_level",
+                "defaultValue": "sourcetype"
+            }
+        },
+        "input_04": {
+            "type": "input.multiselect",
+            "title": "Flag types",
+            "options": {
+                "items": [
+                    {
+                        "label": "Stopped",
+                        "value": "stopped"
+                    },
+                    {
+                        "label": "Drop",
+                        "value": "drop"
+                    },
+                    {
+                        "label": "Spike",
+                        "value": "spike"
+                    },
+                    {
+                        "label": "New",
+                        "value": "new"
+                    }
+                ],
+                "token": "vt_types",
+                "defaultValue": [
+                    "stopped",
+                    "drop",
+                    "spike",
+                    "new"
+                ]
+            }
+        },
+        "input_05": {
+            "type": "input.text",
+            "title": "Index filter (wildcards ok)",
+            "options": {
+                "token": "vt_index",
+                "defaultValue": "*"
+            }
+        },
+        "input_06": {
+            "type": "input.timerange",
+            "title": "History period (charts)",
+            "options": {
+                "token": "vt_period",
+                "defaultValue": "-30d@d,now"
+            }
+        }
+    },
+    "defaults": {},
+    "visualizations": {
+        "viz_07": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "**What it is for.** Spots unusual changes in how much data each source sends. A **spike** is far more than normal, a **drop** far less. **Stopped** means a source that normally sends data sent none. **New** means a source with no data in the baseline period. Four levels are checked: index, index+sourcetype, index+sourcetype+host, and licensed bytes per index/sourcetype.\n\n**How it works.** After midnight, a tstats count (tsidx only, no _raw) by index, sourcetype and host, plus licensed bytes from license_usage.log, are stored in the summary index (stash, no license). *VolTrend - Detect outliers* then compares the last full day with the previous 28 days per series, counting missing days as zero. The baseline is robust (median and inter-quartile spread). A flag needs a robust z-score of at least 3.5, a change of at least 50%, a minimum absolute change and, by default, a difference from the same weekday too, so normal weekend dips are not flagged. Only flagged series are stored.\n\n**How to use it.** Pick the day and level and press **Submit**. Click a flag to see its 35-day trend against the baseline band. Thresholds are the *vol_* macros. A data model was not used because it cannot take tstats results as its source; the summary index gives the same fast history at no license cost."
+            }
+        },
+        "viz_14": {
+            "type": "splunk.singlevalue",
+            "title": "Stopped",
+            "dataSources": {
+                "primary": "ds_09"
+            },
+            "options": {
+                "underLabel": "sent nothing, normally sends"
+            }
+        },
+        "viz_15": {
+            "type": "splunk.singlevalue",
+            "title": "Drops",
+            "dataSources": {
+                "primary": "ds_10"
+            },
+            "options": {
+                "underLabel": "far below baseline"
+            }
+        },
+        "viz_16": {
+            "type": "splunk.singlevalue",
+            "title": "Spikes",
+            "dataSources": {
+                "primary": "ds_11"
+            },
+            "options": {
+                "underLabel": "far above baseline"
+            }
+        },
+        "viz_17": {
+            "type": "splunk.singlevalue",
+            "title": "New",
+            "dataSources": {
+                "primary": "ds_12"
+            },
+            "options": {
+                "underLabel": "no data in baseline"
+            }
+        },
+        "viz_18": {
+            "type": "splunk.singlevalue",
+            "title": "Series evaluated at this level",
+            "dataSources": {
+                "primary": "ds_13"
+            },
+            "options": {
+                "underLabel": "all indexes"
+            }
+        },
+        "viz_20": {
+            "type": "splunk.table",
+            "title": "Flags for the selected day - click a row to see its 35-day trend",
+            "dataSources": {
+                "primary": "ds_19"
+            },
+            "options": {
+                "count": 15,
+                "columnFormat": {
+                    "Flag": {
+                        "rowBackgroundColors": "> table | seriesByName(\"Flag\") | matchValue(colorCfg0)"
+                    }
+                }
+            },
+            "context": {
+                "colorCfg0": [
+                    {
+                        "match": "stopped",
+                        "value": "#7A3E9D"
+                    },
+                    {
+                        "match": "drop",
+                        "value": "#5C8FD6"
+                    },
+                    {
+                        "match": "spike",
+                        "value": "#D94E3A"
+                    },
+                    {
+                        "match": "new",
+                        "value": "#2E9E6B"
+                    }
+                ]
+            },
+            "eventHandlers": [
+                {
+                    "type": "drilldown.setToken",
+                    "options": {
+                        "tokens": [
+                            {
+                                "token": "sel_index",
+                                "key": "row.Index.value"
+                            },
+                            {
+                                "token": "sel_st",
+                                "key": "row.Sourcetype.value"
+                            },
+                            {
+                                "token": "sel_host",
+                                "key": "row.Host.value"
+                            },
+                            {
+                                "token": "sel_flag",
+                                "key": "row.Flag.value"
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        "viz_22": {
+            "type": "splunk.line",
+            "title": "Trend: $sel_index$ / $sel_st$ / $sel_host$ ($sel_flag$) - band = baseline median +/- z x robust sigma",
+            "dataSources": {
+                "primary": "ds_21"
+            },
+            "options": {
+                "legendDisplay": "bottom",
+                "xAxisTitleVisibility": "hide",
+                "seriesColorsByField": {
+                    "Daily volume": "#1F3B73",
+                    "Baseline median": "#8A8A8A",
+                    "Upper band": "#D94E3A",
+                    "Lower band": "#5C8FD6"
+                },
+                "nullValueDisplay": "zero"
+            },
+            "hideWhenNoData": true
+        },
+        "viz_25": {
+            "type": "splunk.column",
+            "title": "Flags per day at this level",
+            "dataSources": {
+                "primary": "ds_23"
+            },
+            "options": {
+                "legendDisplay": "bottom",
+                "xAxisTitleVisibility": "hide",
+                "yAxisTitleText": "Flagged series",
+                "stackMode": "stacked",
+                "seriesColorsByField": {
+                    "stopped": "#7A3E9D",
+                    "drop": "#5C8FD6",
+                    "spike": "#D94E3A",
+                    "new": "#2E9E6B"
+                }
+            }
+        },
+        "viz_26": {
+            "type": "splunk.table",
+            "title": "Week over week by index (events, last 7 full days vs. the 7 before)",
+            "dataSources": {
+                "primary": "ds_24"
+            },
+            "options": {
+                "count": 10,
+                "columnFormat": {
+                    "Change %": {
+                        "rowBackgroundColors": "> table | seriesByName(\"Change %\") | rangeValue(colorCfg0)"
+                    }
+                }
+            },
+            "context": {
+                "colorCfg0": [
+                    {
+                        "value": "#5C8FD6",
+                        "to": -25
+                    },
+                    {
+                        "value": "#FFFFFF",
+                        "from": -25,
+                        "to": 25
+                    },
+                    {
+                        "value": "#D94E3A",
+                        "from": 25
+                    }
+                ]
+            }
+        },
+        "viz_29": {
+            "type": "splunk.line",
+            "title": "Daily events by index (top 10)",
+            "dataSources": {
+                "primary": "ds_27"
+            },
+            "options": {
+                "legendDisplay": "bottom",
+                "xAxisTitleVisibility": "hide",
+                "yAxisTitleText": "events/day"
+            }
+        },
+        "viz_30": {
+            "type": "splunk.column",
+            "title": "Licensed GB per day by index (top 10)",
+            "dataSources": {
+                "primary": "ds_28"
+            },
+            "options": {
+                "legendDisplay": "bottom",
+                "xAxisTitleVisibility": "hide",
+                "yAxisTitleText": "GB/day",
+                "stackMode": "stacked"
+            }
+        },
+        "viz_32": {
+            "type": "splunk.table",
+            "title": "Collection status",
+            "dataSources": {
+                "primary": "ds_31"
+            },
+            "options": {
+                "count": 5
+            }
+        },
+        "viz_33": {
+            "type": "splunk.markdown",
+            "options": {
+                "markdown": "**Empty?** Backfill 30 days once (Getting Started, Step 3), then enable the three *VolTrend* searches. Flags start from the first run of *Detect outliers*. For flags on past days, run *vol_detect* in Search with latest=-Nd@d and earliest=-(N+29)d@d.\n\n**Licensed bytes** cannot be backfilled from history in a lab: license_usage.log counts bytes on the day they were indexed."
+            }
+        }
+    },
+    "dataSources": {
+        "ds_01": {
+            "type": "ds.search",
+            "name": "Evaluated days",
+            "options": {
+                "query": "`dup_summary_index` source=\"vol:outliers\" anomaly=\"__run__\"\n| eval day=relative_time(_time, \"@d\")\n| stats max(series_with_target) AS swt BY day\n| sort 0 - day\n| eval label=strftime(day, \"%a %Y-%m-%d\") . if(swt==0, \"  (no data collected!)\", \"\"), dayval=\"d\" . day",
+                "queryParameters": {
+                    "earliest": "-60d@d",
+                    "latest": "now"
+                }
+            }
+        },
+        "ds_08": {
+            "type": "ds.search",
+            "name": "Flags of the day",
+            "options": {
+                "query": "`dup_summary_index` source=\"vol:outliers\" anomaly!=\"__run__\" vol_level=\"$vt_level$\" vol_index=\"$vt_index$\"\n| eval day=relative_time(_time, \"@d\")\n| where day==tonumber(substr(\"$vt_day$\", 2))\n| dedup day vol_level vol_index vol_sourcetype vol_host anomaly",
+                "queryParameters": {
+                    "earliest": "-60d@d",
+                    "latest": "now"
+                }
+            }
+        },
+        "ds_09": {
+            "type": "ds.chain",
+            "name": "ds_09",
+            "options": {
+                "extend": "ds_08",
+                "query": "| stats count(eval(anomaly==\"stopped\")) AS v"
+            }
+        },
+        "ds_10": {
+            "type": "ds.chain",
+            "name": "ds_10",
+            "options": {
+                "extend": "ds_08",
+                "query": "| stats count(eval(anomaly==\"drop\")) AS v"
+            }
+        },
+        "ds_11": {
+            "type": "ds.chain",
+            "name": "ds_11",
+            "options": {
+                "extend": "ds_08",
+                "query": "| stats count(eval(anomaly==\"spike\")) AS v"
+            }
+        },
+        "ds_12": {
+            "type": "ds.chain",
+            "name": "ds_12",
+            "options": {
+                "extend": "ds_08",
+                "query": "| stats count(eval(anomaly==\"new\")) AS v"
+            }
+        },
+        "ds_13": {
+            "type": "ds.search",
+            "name": "ds_13",
+            "options": {
+                "query": "`dup_summary_index` source=\"vol:outliers\" anomaly=\"__run__\" vol_level=\"$vt_level$\"\n| eval day=relative_time(_time, \"@d\")\n| where day==tonumber(substr(\"$vt_day$\", 2))\n| stats max(series) AS v",
+                "queryParameters": {
+                    "earliest": "-60d@d",
+                    "latest": "now"
+                }
+            }
+        },
+        "ds_19": {
+            "type": "ds.chain",
+            "name": "ds_19",
+            "options": {
+                "extend": "ds_08",
+                "query": "| search anomaly IN ($vt_types$)\n| eval lic=if(like(vol_level, \"lic_%\"), 1, 0), scale=if(lic==1, 1073741824, 1), unit=if(lic==1, \"GB/day\", \"events/day\"), dp=if(lic==1, 3, 0)\n| eval impact=abs(coalesce(delta, x)), type_order=case(anomaly==\"stopped\", 1, anomaly==\"drop\", 2, anomaly==\"spike\", 3, true(), 4)\n| eval val=round(x/scale, dp), base=round(med/scale, dp), base_wd=round(med_wd/scale, dp)\n| eval last_seen_s=if(isnotnull(last_seen), strftime(last_seen, \"%Y-%m-%d\"), \"-\")\n| sort 0 type_order - impact\n| head 1000\n| table vol_index vol_sourcetype vol_host anomaly val base base_wd unit pct pct_wd z present_days days_silent last_seen_s\n| rename vol_index AS Index, vol_sourcetype AS Sourcetype, vol_host AS Host, anomaly AS Flag, val AS \"Day value\", base AS \"Baseline median\", base_wd AS \"Same-weekday median\", unit AS Unit, pct AS \"Change %\", pct_wd AS \"Change vs weekday %\", z AS \"Robust z\", present_days AS \"Days with data (of 28)\", days_silent AS \"Days silent\", last_seen_s AS \"Last day with data\""
+            }
+        },
+        "ds_21": {
+            "type": "ds.search",
+            "name": "Trend of the selected series",
+            "options": {
+                "query": "`dup_summary_index` source=\"vol:daily\" vol_index=$sel_index|s$ vol_sourcetype=$sel_st|s$ vol_host=$sel_host|s$\n| where vol_metric==if(like(\"$vt_level$\", \"lic_%\"), \"license_bytes\", \"events\")\n| eval day=relative_time(_time, \"@d\")\n| stats max(value) AS v BY day vol_index vol_sourcetype vol_host\n| stats sum(v) AS v BY day\n| appendcols [ search `dup_summary_index` source=\"vol:outliers\" anomaly!=\"__run__\" vol_level=\"$vt_level$\" vol_index=$sel_index|s$ vol_sourcetype=$sel_st|s$ vol_host=$sel_host|s$ earliest=-60d@d latest=now\n    | eval d=relative_time(_time, \"@d\") | where d==tonumber(substr(\"$vt_day$\", 2)) | head 1 | fields med sigma ]\n| eventstats max(med) AS med max(sigma) AS sigma\n| eval scale=if(like(\"$vt_level$\", \"lic_%\"), 1073741824, 1), _time=day\n| eval value=round(v/scale, 3), baseline=round(med/scale, 3), upper=round((med + `vol_z` * sigma)/scale, 3), lower=round(max(0, med - `vol_z` * sigma)/scale, 3)\n| timechart span=1d max(value) AS \"Daily volume\" max(baseline) AS \"Baseline median\" max(upper) AS \"Upper band\" max(lower) AS \"Lower band\"",
+                "queryParameters": {
+                    "earliest": "-35d@d",
+                    "latest": "now"
+                }
+            }
+        },
+        "ds_23": {
+            "type": "ds.search",
+            "name": "ds_23",
+            "options": {
+                "query": "`dup_summary_index` source=\"vol:outliers\" anomaly!=\"__run__\" vol_level=\"$vt_level$\" vol_index=\"$vt_index$\"\n| eval day=relative_time(_time, \"@d\")\n| dedup day vol_level vol_index vol_sourcetype vol_host anomaly\n| eval _time=day\n| timechart span=1d count BY anomaly",
+                "queryParameters": {
+                    "earliest": "$vt_period.earliest$",
+                    "latest": "$vt_period.latest$"
+                }
+            }
+        },
+        "ds_24": {
+            "type": "ds.search",
+            "name": "ds_24",
+            "options": {
+                "query": "`dup_summary_index` source=\"vol:daily\" vol_metric=\"events_index\" vol_index=\"$vt_index$\"\n| eval day=relative_time(_time, \"@d\")\n| stats max(value) AS v BY day vol_index\n| addinfo\n| eval period=case(day>=relative_time(info_max_time, \"-7d@d\"), \"this\", day>=relative_time(info_max_time, \"-14d@d\"), \"prev\")\n| eval this=if(period==\"this\", v, 0), prev=if(period==\"prev\", v, 0)\n| stats sum(this) AS this_week sum(prev) AS prev_week BY vol_index\n| eval change_pct=if(prev_week>0, round(100*(this_week-prev_week)/prev_week, 1), null()), abs_change=abs(this_week-prev_week)\n| sort 0 - abs_change\n| table vol_index this_week prev_week change_pct\n| rename vol_index AS Index, this_week AS \"Last 7 days\", prev_week AS \"Previous 7 days\", change_pct AS \"Change %\"",
+                "queryParameters": {
+                    "earliest": "-15d@d",
+                    "latest": "now"
+                }
+            }
+        },
+        "ds_27": {
+            "type": "ds.search",
+            "name": "ds_27",
+            "options": {
+                "query": "`dup_summary_index` source=\"vol:daily\" vol_metric=\"events_index\" vol_index=\"$vt_index$\"\n| eval day=relative_time(_time, \"@d\")\n| stats max(value) AS v BY day vol_index\n| eval _time=day\n| timechart span=1d limit=10 useother=t sum(v) BY vol_index",
+                "queryParameters": {
+                    "earliest": "$vt_period.earliest$",
+                    "latest": "$vt_period.latest$"
+                }
+            }
+        },
+        "ds_28": {
+            "type": "ds.search",
+            "name": "ds_28",
+            "options": {
+                "query": "`dup_summary_index` source=\"vol:daily\" vol_metric=\"license_bytes\" vol_index=\"$vt_index$\"\n| eval day=relative_time(_time, \"@d\")\n| stats max(value) AS v BY day vol_index vol_sourcetype\n| stats sum(v) AS v BY day vol_index\n| eval _time=day, gb=round(v/1073741824, 3)\n| timechart span=1d limit=10 useother=t sum(gb) BY vol_index",
+                "queryParameters": {
+                    "earliest": "$vt_period.earliest$",
+                    "latest": "$vt_period.latest$"
+                }
+            }
+        },
+        "ds_31": {
+            "type": "ds.search",
+            "name": "ds_31",
+            "options": {
+                "query": "`dup_summary_index` (source=\"vol:daily\" vol_metric IN (\"events_index\", \"license_bytes\")) OR (source=\"vol:outliers\" anomaly=\"__run__\")\n| eval day=relative_time(_time, \"@d\")\n| eval kind=case(source==\"vol:outliers\", \"Outlier detection (VolTrend - Detect outliers)\", vol_metric==\"events_index\", \"Event counts (VolTrend - Collect daily event counts)\", true(), \"License bytes (VolTrend - Collect daily license bytes)\")\n| stats dc(day) AS days max(day) AS last_day min(day) AS first_day BY kind\n| eval expected_last=relative_time(now(), \"-1d@d\"), status=if(last_day>=expected_last, \"up to date\", \"behind - check the scheduled search\")\n| eval last_day=strftime(last_day, \"%Y-%m-%d\"), first_day=strftime(first_day, \"%Y-%m-%d\")\n| table kind status days first_day last_day\n| rename kind AS \"Data\", status AS Status, days AS \"Days present\", first_day AS \"First day\", last_day AS \"Last day\"",
+                "queryParameters": {
+                    "earliest": "-60d@d",
+                    "latest": "now"
+                }
+            }
+        }
+    },
+    "layout": {
+        "type": "grid",
+        "options": {
+            "submitButton": true,
+            "submitOnDashboardLoad": true
+        },
+        "structure": [
+            {
+                "item": "viz_07",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 1200,
+                    "h": 195
+                }
+            },
+            {
+                "item": "viz_14",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 195,
+                    "w": 240,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_15",
+                "type": "block",
+                "position": {
+                    "x": 240,
+                    "y": 195,
+                    "w": 240,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_16",
+                "type": "block",
+                "position": {
+                    "x": 480,
+                    "y": 195,
+                    "w": 240,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_17",
+                "type": "block",
+                "position": {
+                    "x": 720,
+                    "y": 195,
+                    "w": 240,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_18",
+                "type": "block",
+                "position": {
+                    "x": 960,
+                    "y": 195,
+                    "w": 240,
+                    "h": 120
+                }
+            },
+            {
+                "item": "viz_20",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 315,
+                    "w": 1200,
+                    "h": 460
+                }
+            },
+            {
+                "item": "viz_22",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 775,
+                    "w": 1200,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_25",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1105,
+                    "w": 600,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_26",
+                "type": "block",
+                "position": {
+                    "x": 600,
+                    "y": 1105,
+                    "w": 600,
+                    "h": 330
+                }
+            },
+            {
+                "item": "viz_29",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1435,
+                    "w": 600,
+                    "h": 320
+                }
+            },
+            {
+                "item": "viz_30",
+                "type": "block",
+                "position": {
+                    "x": 600,
+                    "y": 1435,
+                    "w": 600,
+                    "h": 320
+                }
+            },
+            {
+                "item": "viz_32",
+                "type": "block",
+                "position": {
+                    "x": 0,
+                    "y": 1755,
+                    "w": 800,
+                    "h": 220
+                }
+            },
+            {
+                "item": "viz_33",
+                "type": "block",
+                "position": {
+                    "x": 800,
+                    "y": 1755,
+                    "w": 400,
+                    "h": 220
+                }
+            }
+        ],
+        "globalInputs": [
+            "input_02",
+            "input_03",
+            "input_04",
+            "input_05",
+            "input_06"
+        ]
+    }
+}
+    ]]></definition>
+    <meta type="hiddenElements"><![CDATA[
+{"hideEdit": false, "hideOpenInSearch": false, "hideExport": false}
+    ]]></meta>
+</dashboard>
